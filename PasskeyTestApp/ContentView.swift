@@ -1,0 +1,168 @@
+import AuthenticationServices
+import SwiftUI
+import UIKit
+
+struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var selected = SharedSettings.selectedAlgorithm
+    @State private var honorRP = SharedSettings.honorRPAlgorithms
+    @State private var setUV = SharedSettings.setUserVerifiedFlag
+    @State private var credentials: [StoredCredential] = []
+
+    var body: some View {
+        NavigationStack {
+            List {
+                setupSection
+
+                Section {
+                    Toggle("Fall back to the RP's algorithms", isOn: $honorRP)
+                } footer: {
+                    Text(honorRP
+                         ? "If the website doesn't list \(selected.name), the first algorithm it lists that this app supports is used instead."
+                         : "Every new passkey uses \(selected.name), whatever the website asks for.")
+                }
+
+                Section {
+                    Toggle("Set UV flag", isOn: $setUV)
+                } footer: {
+                    Text(setUV
+                         ? "New passkeys and sign-ins claim the user was verified (UV = 1)."
+                         : "New passkeys and sign-ins don't claim user verification (UV = 0). Websites that require it should reject them.")
+                }
+
+                ForEach(AlgorithmFamily.allCases) { family in
+                    Section(family.rawValue) {
+                        ForEach(PasskeyAlgorithm.allCases.filter { $0.family == family }) { alg in
+                            algorithmRow(alg)
+                        }
+                    }
+                }
+
+                Section("Saved passkeys") {
+                    if credentials.isEmpty {
+                        Text("None yet").foregroundStyle(.secondary)
+                    }
+                    ForEach(credentials) { credential in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(credential.rpID).font(.headline)
+                            Text(credential.userName).font(.subheadline)
+                            Text("\(credential.algorithm.label) · \(credential.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .onDelete(perform: delete)
+                }
+            }
+            .navigationTitle("Passkey Algorithm")
+            .refreshable { reload() }
+        }
+        .onAppear(perform: reload)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reload() }
+        }
+        .onChange(of: selected) { _, value in
+            SharedSettings.selectedAlgorithm = value
+            Log.info("User selected \(value.label)")
+        }
+        .onChange(of: honorRP) { _, value in
+            SharedSettings.honorRPAlgorithms = value
+            Log.info("User set honorRP=\(value)")
+        }
+        .onChange(of: setUV) { _, value in
+            SharedSettings.setUserVerifiedFlag = value
+            Log.info("User set UV flag=\(value)")
+        }
+    }
+
+    @ViewBuilder
+    private var setupSection: some View {
+        Section {
+            #if targetEnvironment(macCatalyst)
+            Text("Turn on this app in System Settings › General › AutoFill & Passwords (macOS 15+) or System Settings › Passwords › Password Options (macOS 14), pick an algorithm below, then create a passkey on a website in Safari and choose Passkey Test.")
+                .font(.footnote)
+            #else
+            Text("Turn on this app in Settings › General › AutoFill & Passwords, pick an algorithm below, then create a passkey on a website and choose Passkey Test.")
+                .font(.footnote)
+            if #available(iOS 18.0, *) {
+                Button("Open AutoFill Settings") {
+                    Task { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
+                }
+            }
+            #endif
+            NavigationLink("Logs") { LogView() }
+        }
+    }
+
+    private func algorithmRow(_ alg: PasskeyAlgorithm) -> some View {
+        Button {
+            selected = alg
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(alg.label).foregroundStyle(alg.isAvailable ? .primary : .secondary)
+                    Text(alg.unavailableReason ?? alg.detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if alg == selected {
+                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                }
+            }
+        }
+        .disabled(!alg.isAvailable)
+    }
+
+    private func reload() {
+        credentials = CredentialStore.shared.all().sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private func delete(at offsets: IndexSet) {
+        let ids = Set(offsets.map { credentials[$0].credentialID })
+        try? CredentialStore.shared.delete(ids: ids)
+        reload()
+    }
+}
+
+/// Shows the shared log written by both the app and the extension.
+struct LogView: View {
+    @State private var text = ""
+    @State private var copied = false
+
+    var body: some View {
+        ScrollView {
+            Text(text.isEmpty ? "No logs yet. Try creating a passkey on a website, then come back." : text)
+                .font(.system(.caption2, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .navigationTitle("Logs")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    UIPasteboard.general.string = text
+                    copied = true
+                } label: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                }
+                ShareLink(item: text)
+                Button(role: .destructive) {
+                    Log.clear()
+                    reload()
+                } label: {
+                    Image(systemName: "trash")
+                }
+            }
+        }
+        .refreshable { reload() }
+        .onAppear(perform: reload)
+    }
+
+    private func reload() {
+        text = Log.read()
+        copied = false
+    }
+}

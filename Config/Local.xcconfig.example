@@ -1,0 +1,5 @@
+// Copy this file to Config/Local.xcconfig and fill in your values.
+// Local.xcconfig is git-ignored, so your team ID and bundle IDs never get committed.
+
+DEVELOPMENT_TEAM = ABCDE12345
+BUNDLE_ID_PREFIX = com.yourname.passkeytest

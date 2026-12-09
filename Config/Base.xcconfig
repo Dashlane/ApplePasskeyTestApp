@@ -1,0 +1,22 @@
+// Settings shared by both targets (PasskeyTestApp and PasskeyProvider).
+//
+// Don't put your own team ID or bundle IDs in this file: it's committed.
+// Copy Local.xcconfig.example to Local.xcconfig (git-ignored) and set them there.
+
+// Your Apple Developer team ID (Xcode › Settings › Accounts, or developer.apple.com › Membership).
+DEVELOPMENT_TEAM =
+
+// Bundle ID of the app. The extension is $(BUNDLE_ID_PREFIX).provider.
+BUNDLE_ID_PREFIX = com.example.passkeytest
+
+// App Group shared by the app and the extension (passkeys, settings and logs live there).
+APP_GROUP = group.$(BUNDLE_ID_PREFIX)
+
+// Mac Catalyst: the same app and extension run on macOS 14+ (from the iOS 17 deployment target).
+SUPPORTS_MACCATALYST = YES
+// Keep the same bundle IDs on Mac, so the App Group and provisioning match iOS. Xcode's default would add "maccatalyst.".
+DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO
+// Use Catalyst only; don't also offer the iPad app on Apple silicon Macs ("Designed for iPad").
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+
+#include? "Local.xcconfig"

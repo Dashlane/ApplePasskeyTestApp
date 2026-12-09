@@ -1,0 +1,17 @@
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# macOS
+.DS_Store
+
+# Your personal signing settings (team ID, bundle IDs). See Config/Local.xcconfig.example.
+Config/Local.xcconfig
+
+# Device logs pulled by scripts/pull-logs.sh
+logs/
+
+# Local reference checkouts
+reference/

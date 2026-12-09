@@ -1,0 +1,186 @@
+# Passkey Test
+
+An iOS passkey provider for **testing how websites handle different passkey algorithms**.
+
+Apple's built-in passkeys always use ES256 (P-256). With Passkey Test you pick any COSE algorithm, from classic ones like P-384, Ed25519 and RSA to post-quantum ML-DSA. Every passkey the app creates uses that algorithm, **whatever the website asks for**. You then see whether the site registers it, rejects it cleanly, or breaks.
+
+<p align="center"><img src="PasskeyTestApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png" width="128" alt="Passkey Test icon"></p>
+
+> **Test tool only.** Private keys are stored unencrypted in the app's App Group container. Don't use it for real accounts.
+
+---
+
+## Requirements
+
+- A Mac with **Xcode 16 or later**.
+- An iPhone or iPad with **iOS 17 or later**, the first version that lets third-party apps provide passkeys. Use a real device: third-party passkey providers are unreliable in the Simulator.
+- Or a Mac with **macOS 14 (Sonoma) or later**, using the Mac Catalyst build. See [Running on the Mac](#running-on-the-mac).
+- An **Apple Developer account**. A paid membership is recommended. The app needs the *AutoFill Credential Provider* and *App Groups* capabilities, which free personal teams may not be able to use.
+
+---
+
+## Setup
+
+### 1. Clone the repository
+
+```sh
+git clone https://github.com/<you>/<this-repo>.git
+cd <this-repo>
+```
+
+### 2. Add your signing settings
+
+Your team ID and bundle IDs live in a local file that git ignores, so they never get committed.
+
+```sh
+cp Config/Local.xcconfig.example Config/Local.xcconfig
+```
+
+Edit `Config/Local.xcconfig`:
+
+```
+DEVELOPMENT_TEAM = ABCDE12345
+BUNDLE_ID_PREFIX = com.yourname.passkeytest
+```
+
+- **`DEVELOPMENT_TEAM`** is your 10-character team ID. Find it in Xcode › Settings › Accounts (select your team), or at developer.apple.com › Account › Membership.
+- **`BUNDLE_ID_PREFIX`** must be unique to you, for example `com.yourname.passkeytest`. Everything else is derived from it:
+
+| | Value |
+|---|---|
+| App bundle ID | `com.yourname.passkeytest` |
+| Extension bundle ID | `com.yourname.passkeytest.provider` |
+| App Group | `group.com.yourname.passkeytest` |
+
+> Don't change the team in Xcode's **Signing & Capabilities** tab. Xcode would write your team ID into the project file, which is committed. Set it only in `Config/Local.xcconfig`.
+
+### 3. Open the project
+
+```sh
+open PasskeyTestApp.xcodeproj
+```
+
+Xcode downloads the one dependency, [OpenSSL-Package](https://github.com/krzyzanowskim/OpenSSL-Package). Wait for "Resolving Package Graph" to finish.
+
+### 4. Build and run on your device
+
+1. Connect the iPhone or iPad. If iOS asks, enable **Settings › Privacy & Security › Developer Mode** and restart the device.
+2. In Xcode's toolbar, select the **PasskeyTestApp** scheme and your device.
+3. Press **⌘R**.
+
+With automatic signing, Xcode registers both bundle IDs and the App Group under your team the first time you build. If it reports a provisioning or App Group error, open **Signing & Capabilities** for each target, check that the App Group shows without errors, and build again. Use the refresh button next to App Groups if needed.
+
+### 5. Turn on the provider
+
+On the device, open **Settings › General › AutoFill & Passwords** and switch on **Passkey Test**. On iOS 18+, the app has an **Open AutoFill Settings** button that takes you there.
+
+---
+
+## Running on the Mac
+
+The same app and extension run on macOS 14+ through **Mac Catalyst**. Every algorithm works there, including the OpenSSL ones. The setup is the same as above, with one Xcode difference:
+
+1. In Xcode's toolbar, select the **PasskeyTestApp** scheme and **My Mac (Mac Catalyst)** as the destination, then press **⌘R**. Xcode registers your Mac as a development device the first time.
+2. Turn on the provider in **System Settings › General › AutoFill & Passwords** (macOS 15+), or **System Settings › Passwords › Password Options** (macOS 14). Switch on **Passkey Test**.
+3. Create a passkey on a website in **Safari** and choose **Passkey Test**. Other browsers' support for third-party passkey providers on macOS varies.
+
+The Mac build uses its own entitlements files (`*-macOS.entitlements`), which add the App Sandbox that Mac apps require. It keeps the same bundle IDs and App Group as iOS. If signing fails on the App Group, open **Signing & Capabilities** with the Mac destination selected and let Xcode fix the provisioning.
+
+---
+
+## Using it
+
+1. Open **Passkey Test** and pick an algorithm, for example *ES384 (-35)*.
+2. In Safari, go to a site that supports passkeys, such as [webauthn.io](https://webauthn.io), and start creating a passkey.
+3. When iOS asks where to save it, choose **Passkey Test**.
+4. The confirmation screen shows the website, the algorithm being used, and the algorithms the site asked for. If the site didn't list your algorithm, it warns that it's forcing it. Tap **Create**.
+5. Sign in to test signature verification.
+
+### Options
+
+| Option | Where | What it does |
+|---|---|---|
+| Algorithm | App, main list | The algorithm for new passkeys. |
+| Fall back to the RP's algorithms | App | Off (default): always use the selected algorithm. On: if the site doesn't list it, use the first algorithm the site lists that the app supports. |
+| Set UV flag | App | Whether registrations and sign-ins claim *user verified* (UV). On by default. |
+| Set UV flag | Passkey-creation screen | Overrides the app setting for that one passkey. |
+
+Saved passkeys appear at the bottom of the app. Swipe to delete.
+
+---
+
+## Algorithms
+
+| Algorithm | COSE ID | Details | Implementation |
+|---|---|---|---|
+| ES256 / ESP256 | -7 / -9 | ECDSA P-256 + SHA-256 | CryptoKit |
+| ES384 / ESP384 | -35 / -51 | ECDSA P-384 + SHA-384 | CryptoKit |
+| ES512 / ESP512 | -36 / -52 | ECDSA P-521 + SHA-512 | CryptoKit |
+| ES256K | -47 | ECDSA secp256k1 + SHA-256 | OpenSSL |
+| EdDSA / Ed25519 | -8 / -19 | Ed25519 | CryptoKit |
+| Ed448 | -53 | Ed448 | OpenSSL |
+| RS256 / RS384 / RS512 | -257 / -258 / -259 | RSA-2048 PKCS#1 v1.5 | Security framework |
+| PS256 / PS384 / PS512 | -37 / -38 / -39 | RSA-2048 PSS | Security framework |
+| RS1 | -65535 | RSA-2048 PKCS#1 v1.5 + SHA-1 (deprecated, for testing rejection) | Security framework |
+| ML-DSA-44 / 65 / 87 | -48 / -49 / -50 | Post-quantum, FIPS 204 | OpenSSL |
+
+ESP256, ESP384 and ESP512 are the newer "fully specified" COSE identifiers for the same curves.
+
+### What the app returns
+
+- **Attestation:** format `none`.
+- **AAGUID:** `9356e375-8492-4203-80d8-923ee6de54d4`.
+- **Flags:** UP, BE and BS are always set; UV depends on the switch.
+- **Signature counter:** always 0.
+- **COSE public keys:**
+  - EC2 (kty 2) for ECDSA: crv 1, 2 or 3 for the P-curves, crv 8 for secp256k1.
+  - OKP (kty 1) for EdDSA: crv 6 for Ed25519, crv 7 for Ed448.
+  - RSA (kty 3).
+  - AKP (kty 7, `pub` at label -1) for ML-DSA, as defined in draft-ietf-cose-dilithium.
+
+Expect many websites to reject ES256K, Ed448, RS1 and ML-DSA. That's what this tool is for.
+
+---
+
+## Troubleshooting with logs
+
+The app and its extension write every step to a shared log: the request iOS passed in, the chosen algorithm, the generated key, the returned data, and any errors.
+
+- **On the device:** open the app › **Logs**. You can copy, share or clear the log there.
+- **On your Mac:** while the device is connected, run:
+
+  ```sh
+  ./scripts/pull-logs.sh                # or: ./scripts/pull-logs.sh "My iPad"
+  ```
+
+  It copies the log to `logs/device-log.txt` every 3 seconds, using `xcrun devicectl`. Script errors go to `logs/pull-status.txt`. The `logs/` folder is git-ignored.
+- **Mac Catalyst build:** the log is already on your Mac, at `~/Library/Group Containers/<App Group>/Library/log.txt`. Run `./scripts/pull-mac-logs.sh` to keep a copy in `logs/mac-log.txt`.
+
+If Safari says the operation was cancelled and the log has no `[ext]` lines, the extension never started. Check that the provider is enabled in Settings and that both targets were signed with the same App Group.
+
+---
+
+## Project layout
+
+```
+Config/            Base.xcconfig (committed) + Local.xcconfig (yours, git-ignored)
+PasskeyTestApp/    The app: algorithm picker, settings, saved passkeys, log viewer, icon
+PasskeyProvider/   The credential provider extension: passkey creation and sign-in
+Shared/            Code used by both: algorithms, CBOR/COSE, crypto, WebAuthn data, storage, settings, logging
+scripts/           pull-logs.sh (iPhone/iPad), pull-mac-logs.sh (Mac), check-before-push.sh, make_icon.py (draws the app icon)
+```
+
+---
+
+## Before you commit or push
+
+Run:
+
+```sh
+./scripts/check-before-push.sh
+```
+
+after `git add`. It fails if any of these would be committed:
+- `Config/Local.xcconfig` itself;
+- a team ID or hard-coded bundle ID in the Xcode project (Xcode adds these if you change signing in the UI);
+- any staged file containing your team ID or bundle ID prefix.
