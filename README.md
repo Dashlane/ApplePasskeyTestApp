@@ -148,14 +148,7 @@ Expect many websites to reject ES256K, Ed448, RS1 and ML-DSA. That's what this t
 The app and its extension write every step to a shared log: the request iOS passed in, the chosen algorithm, the generated key, the returned data, and any errors.
 
 - **On the device:** open the app › **Logs**. You can copy, share or clear the log there.
-- **On your Mac:** while the device is connected, run:
-
-  ```sh
-  ./scripts/pull-logs.sh                # or: ./scripts/pull-logs.sh "My iPad"
-  ```
-
-  It copies the log to `logs/device-log.txt` every 3 seconds, using `xcrun devicectl`. Script errors go to `logs/pull-status.txt`. The `logs/` folder is git-ignored.
-- **Mac Catalyst build:** the log is already on your Mac, at `~/Library/Group Containers/<App Group>/Library/log.txt`. Run `./scripts/pull-mac-logs.sh` to keep a copy in `logs/mac-log.txt`.
+- **Mac Catalyst build:** the log is also a file on your Mac, at `~/Library/Group Containers/<App Group>/Library/log.txt`.
 
 If Safari says the operation was cancelled and the log has no `[ext]` lines, the extension never started. Check that the provider is enabled in Settings and that both targets were signed with the same App Group.
 
@@ -168,20 +161,4 @@ Config/            Base.xcconfig (committed) + Local.xcconfig (yours, git-ignore
 PasskeyTestApp/    The app: algorithm picker, settings, saved passkeys, log viewer, icon
 PasskeyProvider/   The credential provider extension: passkey creation and sign-in
 Shared/            Code used by both: algorithms, CBOR/COSE, crypto, WebAuthn data, storage, settings, logging
-scripts/           pull-logs.sh (iPhone/iPad), pull-mac-logs.sh (Mac), check-before-push.sh, make_icon.py (draws the app icon)
 ```
-
----
-
-## Before you commit or push
-
-Run:
-
-```sh
-./scripts/check-before-push.sh
-```
-
-after `git add`. It fails if any of these would be committed:
-- `Config/Local.xcconfig` itself;
-- a team ID or hard-coded bundle ID in the Xcode project (Xcode adds these if you change signing in the UI);
-- any staged file containing your team ID or bundle ID prefix.

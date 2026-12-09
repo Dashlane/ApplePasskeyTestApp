@@ -10,15 +10,14 @@ build/
 # Your personal signing settings (team ID, bundle IDs). See Config/Local.xcconfig.example.
 Config/Local.xcconfig
 
-# Device logs pulled by scripts/pull-logs.sh
+# Device logs pulled by local scripts
 logs/
 
 # Local reference checkouts
 reference/
 
-# Local Mac troubleshooting scripts
-scripts/diagnose-mac-extension.sh
-scripts/register-mac-extension.sh
+# Local helper scripts (log pulling, Mac troubleshooting, pre-push check, icon renderer)
+scripts/
 
 # Xcode Cloud link to your own App Store Connect account
 PasskeyTestApp.xcodeproj/xcshareddata/xcodecloud/
