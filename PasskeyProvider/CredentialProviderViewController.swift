@@ -33,9 +33,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             userName: identity.userName,
             algorithm: algorithm,
             rpAlgorithms: rpAlgorithms,
-            onCreate: { [weak self] userVerified in
-                Log.info("User tapped Create with UV flag \(userVerified ? "set" : "not set")")
-                self?.register(request: request, identity: identity, algorithm: algorithm, userVerified: userVerified)
+            onCreate: { [weak self] chosen, userVerified in
+                Log.info("User tapped Create with \(chosen.label)\(chosen == algorithm ? "" : " (changed from \(algorithm.label))"), UV flag \(userVerified ? "set" : "not set"). RP listed it: \(rpAlgorithms.contains(chosen.rawValue))")
+                self?.register(request: request, identity: identity, algorithm: chosen, userVerified: userVerified)
             },
             onCancel: { [weak self] in
                 Log.info("User tapped Cancel on registration screen")

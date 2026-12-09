@@ -15,3 +15,10 @@ logs/
 
 # Local reference checkouts
 reference/
+
+# Local Mac troubleshooting scripts
+scripts/diagnose-mac-extension.sh
+scripts/register-mac-extension.sh
+
+# Xcode Cloud link to your own App Store Connect account
+PasskeyTestApp.xcodeproj/xcshareddata/xcodecloud/

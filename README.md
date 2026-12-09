@@ -93,7 +93,7 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 1. Open **Passkey Test** and pick an algorithm, for example *ES384 (-35)*.
 2. In Safari, go to a site that supports passkeys, such as [webauthn.io](https://webauthn.io), and start creating a passkey.
 3. When iOS asks where to save it, choose **Passkey Test**.
-4. The confirmation screen shows the website, the algorithm being used, and the algorithms the site asked for. If the site didn't list your algorithm, it warns that it's forcing it. Tap **Create**.
+4. The confirmation screen shows the website, the algorithm being used, and the algorithms the site asked for. If the site didn't list your algorithm, it warns that it's forcing it. You can pick a different algorithm for this passkey on that screen: the algorithms the site asked for come first, in the site's order of preference, followed by all the others. Tap **Create**.
 5. Sign in to test signature verification.
 
 ### Options
@@ -103,6 +103,7 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 | Algorithm | App, main list | The algorithm for new passkeys. |
 | Fall back to the RP's algorithms | App | Off (default): always use the selected algorithm. On: if the site doesn't list it, use the first algorithm the site lists that the app supports. |
 | Set UV flag | App | Whether registrations and sign-ins claim *user verified* (UV). On by default. |
+| Algorithm | Passkey-creation screen | Overrides the app's algorithm for that one passkey. |
 | Set UV flag | Passkey-creation screen | Overrides the app setting for that one passkey. |
 
 Saved passkeys appear at the bottom of the app. Swipe to delete.
