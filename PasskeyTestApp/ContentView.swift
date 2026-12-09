@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var selected = SharedSettings.selectedAlgorithm
     @State private var honorRP = SharedSettings.honorRPAlgorithms
     @State private var setUV = SharedSettings.setUserVerifiedFlag
+    @State private var aaguidText = SharedSettings.aaguid.uuidString.lowercased()
     @State private var credentials: [StoredCredential] = []
 
     var body: some View {
@@ -29,6 +30,8 @@ struct ContentView: View {
                          ? "New passkeys and sign-ins claim the user was verified (UV = 1)."
                          : "New passkeys and sign-ins don't claim user verification (UV = 0). Websites that require it should reject them.")
                 }
+
+                aaguidSection
 
                 ForEach(AlgorithmFamily.allCases) { family in
                     Section(family.rawValue) {
@@ -73,6 +76,47 @@ struct ContentView: View {
             SharedSettings.setUserVerifiedFlag = value
             Log.info("User set UV flag=\(value)")
         }
+        .onChange(of: aaguidText) { _, value in
+            guard let uuid = SharedSettings.parseAAGUID(value), uuid != SharedSettings.aaguid else { return }
+            SharedSettings.aaguid = uuid
+            Log.info("User set AAGUID=\(uuid.uuidString.lowercased())")
+        }
+    }
+
+    private var aaguidSection: some View {
+        let parsed = SharedSettings.parseAAGUID(aaguidText)
+        return Section {
+            TextField("AAGUID", text: $aaguidText)
+                .font(.body.monospaced())
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit {
+                    if let parsed { aaguidText = parsed.uuidString.lowercased() }
+                }
+            HStack {
+                Button("Default") { setAAGUID(SharedSettings.defaultAAGUID) }
+                Spacer()
+                Button("All zeros") { setAAGUID(UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))) }
+                Spacer()
+                Button("Random") { setAAGUID(UUID()) }
+            }
+            .buttonStyle(.borderless)
+        } header: {
+            Text("AAGUID")
+        } footer: {
+            if parsed == nil {
+                Text("Not a valid AAGUID. Enter 32 hex digits, with or without dashes. New passkeys keep using \(SharedSettings.aaguid.uuidString.lowercased()).")
+                    .foregroundStyle(.red)
+            } else if parsed == SharedSettings.defaultAAGUID {
+                Text("New passkeys use Passkey Test's own AAGUID.")
+            } else {
+                Text("New passkeys claim to come from the authenticator with this AAGUID.")
+            }
+        }
+    }
+
+    private func setAAGUID(_ uuid: UUID) {
+        aaguidText = uuid.uuidString.lowercased()
     }
 
     @ViewBuilder

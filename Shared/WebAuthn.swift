@@ -4,8 +4,8 @@ import Security
 
 /// Builds the authenticator-side WebAuthn structures.
 enum WebAuthn {
-    /// Fixed AAGUID identifying Passkey Test (9356e375-8492-4203-80d8-923ee6de54d4), like other providers use their own.
-    static let aaguid = Data([0x93, 0x56, 0xe3, 0x75, 0x84, 0x92, 0x42, 0x03, 0x80, 0xd8, 0x92, 0x3e, 0xe6, 0xde, 0x54, 0xd4])
+    /// The AAGUID set in the app, by default Passkey Test's own (9356e375-8492-4203-80d8-923ee6de54d4).
+    static var aaguid: Data { withUnsafeBytes(of: SharedSettings.aaguid.uuid) { Data($0) } }
 
     /// Flags on every response. BE/BS are set like iOS's own and other synced passkey providers; they must be the same on
     /// registration and sign-in, or RPs may reject the sign-in. UV follows the app's "Set UV flag" switch,

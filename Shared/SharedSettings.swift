@@ -7,6 +7,10 @@ enum SharedSettings {
     private static let algorithmKey = "selectedAlgorithm"
     private static let honorRPKey = "honorRPAlgorithms"
     private static let userVerifiedKey = "setUserVerifiedFlag"
+    private static let aaguidKey = "aaguid"
+
+    /// Passkey Test's own AAGUID, used unless the user sets another one in the app.
+    static let defaultAAGUID = UUID(uuidString: "9356E375-8492-4203-80D8-923EE6DE54D4")!
 
     static var selectedAlgorithm: PasskeyAlgorithm {
         get {
@@ -29,6 +33,24 @@ enum SharedSettings {
     static var setUserVerifiedFlag: Bool {
         get { defaults.object(forKey: userVerifiedKey) as? Bool ?? true }
         set { defaults.set(newValue, forKey: userVerifiedKey) }
+    }
+
+    /// AAGUID written into the attested credential data of new passkeys. Lets you pose as another
+    /// authenticator (for example to test a website's AAGUID allow list) or send all zeros.
+    static var aaguid: UUID {
+        get { (defaults.string(forKey: aaguidKey)).flatMap(parseAAGUID) ?? defaultAAGUID }
+        set { defaults.set(newValue.uuidString, forKey: aaguidKey) }
+    }
+
+    /// Accepts the usual 8-4-4-4-12 form or 32 hex digits, in any case, with surrounding spaces or braces.
+    static func parseAAGUID(_ text: String) -> UUID? {
+        let trimmed = text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "{}")))
+        if let uuid = UUID(uuidString: trimmed) { return uuid }
+        let hex = trimmed.replacingOccurrences(of: "-", with: "")
+        guard hex.count == 32, hex.allSatisfy(\.isHexDigit) else { return nil }
+        let chars = Array(hex)
+        let parts = [0..<8, 8..<12, 12..<16, 16..<20, 20..<32].map { String(chars[$0]) }
+        return UUID(uuidString: parts.joined(separator: "-"))
     }
 
     /// Picks the algorithm for a registration, given the RP's requested COSE IDs (in preference order).

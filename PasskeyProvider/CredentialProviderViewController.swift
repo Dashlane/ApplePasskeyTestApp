@@ -59,7 +59,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 attested: (credentialID: credentialID, cosePublicKey: key.cosePublicKey)
             )
             let attestationObject = WebAuthn.noneAttestationObject(authenticatorData: authenticatorData)
-            Log.info("credentialID=\(credentialID.hex)")
+            Log.info("credentialID=\(credentialID.hex), AAGUID=\(SharedSettings.aaguid.uuidString.lowercased())")
             Log.info("authenticatorData (\(authenticatorData.count) bytes)=\(authenticatorData.hex)")
             Log.info("attestationObject (\(attestationObject.count) bytes)=\(attestationObject.hex)")
 

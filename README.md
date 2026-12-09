@@ -102,6 +102,7 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 |---|---|---|
 | Algorithm | App, main list | The algorithm for new passkeys. |
 | Fall back to the RP's algorithms | App | Off (default): always use the selected algorithm. On: if the site doesn't list it, use the first algorithm the site lists that the app supports. |
+| AAGUID | App | The AAGUID in new passkeys. Type one (with or without dashes), or use *Default*, *All zeros* or *Random*. Useful for testing a website's authenticator allow list. |
 | Set UV flag | App | Whether registrations and sign-ins claim *user verified* (UV). On by default. |
 | Algorithm | Passkey-creation screen | Overrides the app's algorithm for that one passkey. |
 | Set UV flag | Passkey-creation screen | Overrides the app setting for that one passkey. |
@@ -130,7 +131,7 @@ ESP256, ESP384 and ESP512 are the newer "fully specified" COSE identifiers for t
 ### What the app returns
 
 - **Attestation:** format `none`.
-- **AAGUID:** `9356e375-8492-4203-80d8-923ee6de54d4`.
+- **AAGUID:** `9356e375-8492-4203-80d8-923ee6de54d4` by default. You can change it in the app.
 - **Flags:** UP, BE and BS are always set; UV depends on the switch.
 - **Signature counter:** always 0.
 - **COSE public keys:**
