@@ -8,6 +8,8 @@ struct ContentView: View {
     @State private var honorRP = SharedSettings.honorRPAlgorithms
     @State private var setUV = SharedSettings.setUserVerifiedFlag
     @State private var syncWithICloud = SharedSettings.syncWithICloud
+    @State private var acceptConditional = SharedSettings.acceptConditionalCreate
+    @State private var conditionalUP = SharedSettings.conditionalCreateUserPresent
     @State private var aaguidText = SharedSettings.aaguid.uuidString.lowercased()
     @State private var credentials: [StoredCredential] = []
     @Environment(\.openURL) private var openURL
@@ -34,6 +36,19 @@ struct ContentView: View {
                 }
 
                 aaguidSection
+
+                Section {
+                    Toggle("Accept conditional create", isOn: $acceptConditional)
+                    if acceptConditional {
+                        Toggle("Set UP flag", isOn: $conditionalUP)
+                    }
+                } header: {
+                    Text("Conditional create")
+                } footer: {
+                    Text(acceptConditional
+                         ? "Websites' automatic passkey upgrades (mediation \"conditional\") create a passkey with no prompt, without checking for a saved password. \(conditionalUP ? "It claims user presence (UP = 1)." : "It doesn't claim user presence (UP = 0), as WebAuthn allows for conditional create.") Needs iOS 18 or macOS 15."
+                         : "Websites' automatic passkey upgrades (mediation \"conditional\") are declined, as a password manager does when its conditions aren't met.")
+                }
 
                 Section {
                     Toggle("Sync with iCloud Keychain", isOn: $syncWithICloud)
@@ -66,6 +81,11 @@ struct ContentView: View {
                                     Text("\(credential.algorithm.label) · \(credential.createdAt.formatted(date: .abbreviated, time: .shortened))")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
+                                    if credential.isConditional {
+                                        Label("Created by conditional create", systemImage: "wand.and.stars")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                     if let deletion = credential.deletedByWebsite {
                                         Label("Deleted by the website \(deletion.date.formatted(date: .abbreviated, time: .shortened)) (\(deletion.signal))",
                                               systemImage: "xmark.circle")
@@ -125,6 +145,14 @@ struct ContentView: View {
         .onChange(of: syncWithICloud) { _, value in
             SharedSettings.syncWithICloud = value
             Log.info("User set syncWithICloud=\(value)")
+        }
+        .onChange(of: acceptConditional) { _, value in
+            SharedSettings.acceptConditionalCreate = value
+            Log.info("User set acceptConditionalCreate=\(value)")
+        }
+        .onChange(of: conditionalUP) { _, value in
+            SharedSettings.conditionalCreateUserPresent = value
+            Log.info("User set conditionalCreateUserPresent=\(value)")
         }
         .onChange(of: setUV) { _, value in
             SharedSettings.setUserVerifiedFlag = value

@@ -9,6 +9,8 @@ enum SharedSettings {
     private static let userVerifiedKey = "setUserVerifiedFlag"
     private static let aaguidKey = "aaguid"
     private static let syncKey = "syncWithICloud"
+    private static let conditionalCreateKey = "acceptConditionalCreate"
+    private static let conditionalUserPresentKey = "conditionalCreateUserPresent"
 
     /// Passkey Test's own AAGUID, used unless the user sets another one in the app.
     static let defaultAAGUID = UUID(uuidString: "9356E375-8492-4203-80D8-923EE6DE54D4")!
@@ -40,6 +42,21 @@ enum SharedSettings {
     static var syncWithICloud: Bool {
         get { defaults.object(forKey: syncKey) as? Bool ?? true }
         set { defaults.set(newValue, forKey: syncKey) }
+    }
+
+    /// Conditional create (WebAuthn mediation "conditional", automatic passkey upgrades). On: every conditional
+    /// request creates a passkey without UI, with no saved-password checks. Off (default): every one is declined,
+    /// as a password manager does when its conditions aren't met.
+    static var acceptConditionalCreate: Bool {
+        get { defaults.bool(forKey: conditionalCreateKey) }
+        set { defaults.set(newValue, forKey: conditionalCreateKey) }
+    }
+
+    /// Whether passkeys made by conditional create claim user presence (UP). Off (default): UP = 0, which
+    /// WebAuthn allows only for conditional create, since nobody tapped anything.
+    static var conditionalCreateUserPresent: Bool {
+        get { defaults.bool(forKey: conditionalUserPresentKey) }
+        set { defaults.set(newValue, forKey: conditionalUserPresentKey) }
     }
 
     /// AAGUID written into the attested credential data of new passkeys. Lets you pose as another
