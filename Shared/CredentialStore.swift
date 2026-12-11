@@ -120,6 +120,23 @@ final class CredentialStore {
         }
     }
 
+    // MARK: - Change notifications
+
+    /// Darwin notification posted by whichever process (app or extension) changes a passkey, so the app's list
+    /// updates while it's on screen. Darwin notifications cross process boundaries on the same device.
+    static let didChangeNotification = "\(appGroupIdentifier).passkeysChanged"
+
+    private func postChange() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                             CFNotificationName(Self.didChangeNotification as CFString), nil, nil, true)
+    }
+
+    /// Cheap summary of the stored passkeys (accounts and modification dates, no data). It changes whenever a
+    /// passkey is added, changed or deleted, including by iCloud Keychain, which sends no notification.
+    func fingerprint() -> Set<Keychain.Item> {
+        Set((try? Keychain.items(service: Self.service)) ?? [])
+    }
+
     func credential(id: Data) -> StoredCredential? {
         all().first { $0.credentialID == id }
     }
@@ -137,6 +154,7 @@ final class CredentialStore {
         }
         try write(credential)
         Log.info("Saved passkey \(credential.credentialID.hex) to the Keychain (\(credential.isSynced ? "synced with iCloud Keychain" : "this device only"))")
+        postChange()
         refreshIdentityStore(completion: identitiesSynced)
     }
 
@@ -145,6 +163,7 @@ final class CredentialStore {
             try Keychain.delete(service: Self.service, account: Self.account(for: id))
         }
         Log.info("Deleted \(ids.count) passkey(s). Synced ones are deleted on the other devices too.")
+        postChange()
         refreshIdentityStore()
     }
 
@@ -282,6 +301,7 @@ final class CredentialStore {
                                 data: Self.itemData(credential),
                                 label: Self.label(credential))
             Log.info(change)
+            postChange()
             return true
         } catch {
             Log.error("\(change) failed: \(error)")
@@ -313,6 +333,7 @@ final class CredentialStore {
             } else {
                 try JSONEncoder().encode(remaining).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             }
+            if remaining.count < legacy.count { postChange() }
             Log.info("Moved \(legacy.count - remaining.count) passkey(s) from credentials.json to the Keychain (\(synced ? "synced" : "this device only")). \(remaining.count) left in the file.")
         } catch {
             Log.error("Updating credentials.json after moving passkeys failed: \(error)")
