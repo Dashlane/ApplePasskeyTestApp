@@ -8,6 +8,16 @@ Apple's built-in passkeys always use ES256 (P-256). With Passkey Test you pick a
 
 > **Test tool only.** Don't use it for real accounts. Passkeys are stored in the Keychain, synced through iCloud Keychain unless you turn that off. Private keys are also encrypted with AES-256-GCM, using a master key in the Keychain, and are decrypted only to sign. That protects them at rest, but not as well as a hardware-bound authenticator.
 
+## Try it without building
+
+Join the TestFlight beta on your iPhone or iPad (iOS 17 or later):
+
+**[testflight.apple.com/join/ngxjtc9Q](https://testflight.apple.com/join/ngxjtc9Q)**
+
+<p><img src="docs/testflight-qr.png" width="180" alt="QR code for the TestFlight beta link"></p>
+
+Scan the code with your phone's camera, or tap the link on the device. If TestFlight isn't installed, the link takes you to the App Store to get it first. Then turn on the provider as described in [step 5](#5-turn-on-the-provider) and see [Using it](#using-it). Remember it's a test tool: don't use it for real accounts.
+
 ---
 
 ## Requirements
@@ -170,6 +180,7 @@ Config/            Base.xcconfig (committed) + Local.xcconfig (yours, git-ignore
 PasskeyTestApp/    The app: algorithm picker, settings, saved passkeys, log viewer, icon
 PasskeyProvider/   The credential provider extension: passkey creation and sign-in
 Shared/            Code used by both: algorithms, CBOR/COSE, crypto, WebAuthn data, storage, settings, logging
+docs/              testflight-qr.png (QR code for the TestFlight link)
 ci_scripts/        Xcode Cloud: ci_post_clone.sh creates Config/Local.xcconfig from the workflow's team and bundle ID
 ```
 
