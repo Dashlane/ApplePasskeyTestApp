@@ -201,6 +201,26 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         }
     }
 
+    // MARK: - WebAuthn Signals API
+    //
+    // The system calls these when a website calls PublicKeyCredential.signal*() (iOS / macOS 26+), because the
+    // extension's Info.plist sets SupportsCredentialUpdate. They run in the background with no UI: Apple asks
+    // providers not to show anything or report errors. Passkeys are marked as deleted, never removed.
+
+    #if compiler(>=6.2)   // The iOS 26 SDK (Xcode 26) declares these.
+    override func reportUnknownPublicKeyCredential(forRelyingParty relyingParty: String, credentialID: Data) {
+        CredentialStore.shared.handleUnknownCredential(rpID: relyingParty, credentialID: credentialID)
+    }
+
+    override func reportAllAcceptedPublicKeyCredentials(forRelyingParty relyingParty: String, userHandle: Data, acceptedCredentialIDs: [Data]) {
+        CredentialStore.shared.handleAllAcceptedCredentials(rpID: relyingParty, userHandle: userHandle, acceptedCredentialIDs: acceptedCredentialIDs)
+    }
+
+    override func reportPublicKeyCredentialUpdate(forRelyingParty relyingParty: String, userHandle: Data, newName: String) {
+        CredentialStore.shared.handleUserNameUpdate(rpID: relyingParty, userHandle: userHandle, newName: newName)
+    }
+    #endif
+
     // MARK: - Helpers
 
     private func describe(_ request: ASPasskeyCredentialRequest) -> String {

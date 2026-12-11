@@ -7,10 +7,18 @@ import Foundation
 let appGroupIdentifier: String = Bundle.main.object(forInfoDictionaryKey: "PasskeyTestAppGroup") as? String
     ?? "group.com.example.passkeytest"
 
+/// Set when a website told us, through the WebAuthn Signals API, that it no longer accepts a passkey.
+struct WebsiteDeletion: Codable, Hashable {
+    let date: Date
+    /// The signal that removed it, e.g. "signalUnknownCredential".
+    let signal: String
+}
+
 struct StoredCredential: Codable, Identifiable, Hashable {
     let credentialID: Data
     let rpID: String
-    let userName: String
+    /// Changed by the website's signalCurrentUserDetails.
+    var userName: String
     let userHandle: Data
     let algorithm: PasskeyAlgorithm
     /// The private key sealed with AES-256-GCM by `KeyVault`. Decrypted only when signing.
@@ -23,9 +31,13 @@ struct StoredCredential: Codable, Identifiable, Hashable {
     let createdAt: Date
     /// Whether the Keychain item syncs with iCloud Keychain. Read from the item, not stored in it.
     var synced: Bool?
+    /// Marked as deleted by the website (Signals API). Kept so it can be inspected or restored, but no longer
+    /// offered to the system's passkey sheets.
+    var deletedByWebsite: WebsiteDeletion?
 
     var id: Data { credentialID }
     var isSynced: Bool { synced ?? false }
+    var isDeletedByWebsite: Bool { deletedByWebsite != nil }
 
     init(credentialID: Data, rpID: String, userName: String, userHandle: Data, algorithm: PasskeyAlgorithm,
          privateKey: Data, cosePublicKey: Data, createdAt: Date, synced: Bool) throws {
@@ -132,10 +144,91 @@ final class CredentialStore {
         refreshIdentityStore()
     }
 
+    // MARK: - WebAuthn Signals API
+    //
+    // Websites call PublicKeyCredential.signal*() and the system passes them to the extension. Passkeys are never
+    // deleted here: they're marked as deleted by the website, hidden from the system's passkey sheets, and stay
+    // in the app (and our own picker) so a tester can see what happened and restore them.
+
+    /// signalUnknownCredential: the website doesn't recognise this passkey.
+    func handleUnknownCredential(rpID: String, credentialID: Data) {
+        Log.info("Signal unknownCredential: rp=\(rpID) credentialID=\(credentialID.hex)")
+        guard let credential = self.credential(id: credentialID) else {
+            Log.info("Signal unknownCredential: no passkey \(credentialID.hex) in Passkey Test. Nothing to do.")
+            return
+        }
+        guard credential.rpID == rpID else {
+            Log.error("Signal unknownCredential: passkey \(credentialID.hex) belongs to \(credential.rpID), not \(rpID). Ignored.")
+            return
+        }
+        guard !credential.isDeletedByWebsite else {
+            Log.info("Signal unknownCredential: passkey \(credentialID.hex) (\(credential.userName)) was already marked as deleted.")
+            return
+        }
+        var updated = credential
+        updated.deletedByWebsite = WebsiteDeletion(date: Date(), signal: "signalUnknownCredential")
+        if save(updated, change: "Marked passkey \(credentialID.hex) (\(credential.userName)) as deleted by \(rpID)") {
+            refreshIdentityStore()
+        }
+    }
+
+    /// signalAllAcceptedCredentials: the complete list of this user's passkeys the website accepts. Ours that
+    /// aren't in it are marked as deleted; marked ones that are in it again are restored.
+    func handleAllAcceptedCredentials(rpID: String, userHandle: Data, acceptedCredentialIDs: [Data]) {
+        Log.info("Signal allAcceptedCredentials: rp=\(rpID) userHandle=\(userHandle.hex) accepted=\(acceptedCredentialIDs.map(\.hex))")
+        let accepted = Set(acceptedCredentialIDs)
+        let ours = credentials(forRP: rpID).filter { $0.userHandle == userHandle }
+        if ours.isEmpty {
+            Log.info("Signal allAcceptedCredentials: no passkeys for this user in Passkey Test. Nothing to do.")
+            return
+        }
+        var changed = false
+        for credential in ours {
+            var updated = credential
+            if !accepted.contains(credential.credentialID), !credential.isDeletedByWebsite {
+                updated.deletedByWebsite = WebsiteDeletion(date: Date(), signal: "signalAllAcceptedCredentials")
+                changed = save(updated, change: "Marked passkey \(credential.credentialID.hex) (\(credential.userName)) as deleted: not in \(rpID)'s accepted list") || changed
+            } else if accepted.contains(credential.credentialID), credential.isDeletedByWebsite {
+                updated.deletedByWebsite = nil
+                changed = save(updated, change: "Restored passkey \(credential.credentialID.hex) (\(credential.userName)): back in \(rpID)'s accepted list") || changed
+            } else {
+                Log.info("Signal allAcceptedCredentials: passkey \(credential.credentialID.hex) unchanged (\(credential.isDeletedByWebsite ? "already marked as deleted" : "accepted"))")
+            }
+        }
+        if changed { refreshIdentityStore() }
+    }
+
+    /// signalCurrentUserDetails: the user's name changed on the website.
+    func handleUserNameUpdate(rpID: String, userHandle: Data, newName: String) {
+        Log.info("Signal currentUserDetails: rp=\(rpID) userHandle=\(userHandle.hex) newName=\(newName)")
+        let ours = credentials(forRP: rpID).filter { $0.userHandle == userHandle }
+        if ours.isEmpty {
+            Log.info("Signal currentUserDetails: no passkeys for this user in Passkey Test. Nothing to do.")
+            return
+        }
+        var changed = false
+        for credential in ours where credential.userName != newName {
+            var updated = credential
+            updated.userName = newName
+            changed = save(updated, change: "Renamed passkey \(credential.credentialID.hex) from \(credential.userName) to \(newName)") || changed
+        }
+        if changed { refreshIdentityStore() } else { Log.info("Signal currentUserDetails: name already \(newName).") }
+    }
+
+    /// Undoes a website's deletion mark, from the app.
+    func restore(id: Data) {
+        guard var credential = self.credential(id: id), credential.isDeletedByWebsite else { return }
+        credential.deletedByWebsite = nil
+        if save(credential, change: "User restored passkey \(id.hex) (\(credential.userName)) deleted by \(credential.rpID)") {
+            refreshIdentityStore()
+        }
+    }
+
     /// Tells iOS which passkeys we hold so they show up in the QuickType bar and passkey sheets.
     /// iCloud Keychain doesn't notify us when passkeys arrive from other devices, so the app calls this whenever it becomes active.
+    /// Passkeys the website deleted aren't offered.
     func refreshIdentityStore(completion: (() -> Void)? = nil) {
-        let identities: [any ASCredentialIdentity] = all().map { $0.identity }
+        let identities: [any ASCredentialIdentity] = all().filter { !$0.isDeletedByWebsite }.map { $0.identity }
         ASCredentialIdentityStore.shared.getState { state in
             guard state.isEnabled else {
                 Log.error("Identity store not updated: Passkey Test is not enabled in Settings › AutoFill & Passwords")
@@ -159,14 +252,37 @@ final class CredentialStore {
         credentialID.base64EncodedString()
     }
 
-    private func write(_ credential: StoredCredential) throws {
+    private static func itemData(_ credential: StoredCredential) throws -> Data {
         var stored = credential
         stored.synced = nil   // The item's own attribute says whether it syncs.
+        return try JSONEncoder().encode(stored)
+    }
+
+    private static func label(_ credential: StoredCredential) -> String {
+        "Passkey Test: \(credential.rpID) (\(credential.userName))"
+    }
+
+    private func write(_ credential: StoredCredential) throws {
         try Keychain.add(service: Self.service,
                          account: Self.account(for: credential.credentialID),
-                         data: JSONEncoder().encode(stored),
+                         data: Self.itemData(credential),
                          synced: credential.isSynced,
-                         label: "Passkey Test: \(credential.rpID) (\(credential.userName))")
+                         label: Self.label(credential))
+    }
+
+    /// Updates an existing passkey in place (keeping whether it syncs) and logs `change`. Returns whether it worked.
+    private func save(_ credential: StoredCredential, change: String) -> Bool {
+        do {
+            try Keychain.update(service: Self.service,
+                                account: Self.account(for: credential.credentialID),
+                                data: Self.itemData(credential),
+                                label: Self.label(credential))
+            Log.info(change)
+            return true
+        } catch {
+            Log.error("\(change) failed: \(error)")
+            return false
+        }
     }
 
     /// Moves passkeys from credentials.json (older builds) into the Keychain, synced or not according to the

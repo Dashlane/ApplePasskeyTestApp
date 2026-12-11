@@ -75,6 +75,14 @@ enum Keychain {
         guard status == errSecSuccess else { throw KeychainError.status(status, "add \(service)/\(account)") }
     }
 
+    /// Replaces the data (and label) of an existing item, keeping its sync and accessibility settings.
+    static func update(service: String, account: String, data: Data, label: String? = nil) throws {
+        var attributes: [String: Any] = [kSecValueData as String: data]
+        if let label { attributes[kSecAttrLabel as String] = label }
+        let status = SecItemUpdate(query(service: service, account: account) as CFDictionary, attributes as CFDictionary)
+        guard status == errSecSuccess else { throw KeychainError.status(status, "update \(service)/\(account)") }
+    }
+
     static func delete(service: String, account: String) throws {
         let status = SecItemDelete(query(service: service, account: account) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError.status(status, "delete \(service)/\(account)") }

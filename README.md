@@ -127,6 +127,18 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 
 Saved passkeys appear at the bottom of the app. Tap one to open its website (`https://` + the RP ID) in your browser, or swipe to delete it.
 
+### WebAuthn Signals API
+
+On iOS 26 and macOS 26 or later, the provider receives the website's [Signals API](https://w3c.github.io/webauthn/#sctn-signal-methods) calls. Every signal is written to the logs with its full contents.
+
+| Website calls | What Passkey Test does |
+|---|---|
+| `PublicKeyCredential.signalUnknownCredential()` | Marks that passkey as deleted by the website. |
+| `PublicKeyCredential.signalAllAcceptedCredentials()` | Marks the user's passkeys that aren't in the list as deleted, and restores marked ones that are in it again. |
+| `PublicKeyCredential.signalCurrentUserDetails()` | Renames the user on that user's passkeys. |
+
+Passkeys are never actually deleted by a signal. A marked passkey is no longer offered in the system's passkey sheets, but it stays in the app, shown in red with the date and the signal. It also stays in the sign-in passkey list, so you can check how the website handles it. To undo a mark, swipe right on the passkey in the app and tap **Restore**, or long-press it.
+
 ---
 
 ## Algorithms

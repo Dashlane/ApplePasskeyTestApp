@@ -51,7 +51,7 @@ struct ContentView: View {
                     }
                 }
 
-                Section("Saved passkeys") {
+                Section {
                     if credentials.isEmpty {
                         Text("None yet").foregroundStyle(.secondary)
                     }
@@ -66,8 +66,15 @@ struct ContentView: View {
                                     Text("\(credential.algorithm.label) · \(credential.createdAt.formatted(date: .abbreviated, time: .shortened))")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
+                                    if let deletion = credential.deletedByWebsite {
+                                        Label("Deleted by the website \(deletion.date.formatted(date: .abbreviated, time: .shortened)) (\(deletion.signal))",
+                                              systemImage: "xmark.circle")
+                                            .font(.caption)
+                                            .foregroundStyle(.red)
+                                    }
                                 }
                                 .foregroundStyle(.primary)
+                                .opacity(credential.isDeletedByWebsite ? 0.6 : 1)
                                 Spacer()
                                 Image(systemName: credential.isSynced ? "icloud" : "iphone")
                                     .foregroundStyle(.secondary)
@@ -76,8 +83,24 @@ struct ContentView: View {
                             }
                             .contentShape(Rectangle())
                         }
+                        .swipeActions(edge: .leading) {
+                            if credential.isDeletedByWebsite {
+                                Button("Restore") { restore(credential) }.tint(.green)
+                            }
+                        }
+                        .contextMenu {
+                            if credential.isDeletedByWebsite {
+                                Button("Restore", systemImage: "arrow.uturn.backward") { restore(credential) }
+                            }
+                        }
                     }
                     .onDelete(perform: delete)
+                } header: {
+                    Text("Saved passkeys")
+                } footer: {
+                    if credentials.contains(where: \.isDeletedByWebsite) {
+                        Text("Passkeys a website deleted with the WebAuthn Signals API are kept here but no longer offered when signing in from the system sheet. Swipe right on one to restore it.")
+                    }
                 }
             }
             .navigationTitle("Passkey Algorithm")
@@ -204,6 +227,11 @@ struct ContentView: View {
 
     private func reload() {
         credentials = CredentialStore.shared.all().sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private func restore(_ credential: StoredCredential) {
+        CredentialStore.shared.restore(id: credential.credentialID)
+        reload()
     }
 
     private func delete(at offsets: IndexSet) {
