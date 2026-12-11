@@ -127,7 +127,7 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 | Set UV flag | Passkey-creation screen | Overrides the app setting for that one passkey. |
 | Set UV flag | Sign-in passkey list | Overrides the app setting for that one sign-in. |
 
-Saved passkeys appear at the bottom of the app. Tap one to open its website (`https://` + the RP ID) in your browser, or swipe to delete it.
+Saved passkeys appear at the bottom of the app. Tap one to open its website (`https://` + the RP ID) in your browser, or swipe to delete it. The list updates live: right away when the extension creates or changes a passkey (handy on the Mac, with the app next to Safari), and within a couple of seconds when a passkey arrives from another device through iCloud Keychain.
 
 ### Conditional create
 

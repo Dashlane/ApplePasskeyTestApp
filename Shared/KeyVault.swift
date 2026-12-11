@@ -8,9 +8,11 @@ import Security
 /// so the app and the extension share them. Items marked synchronizable sync through iCloud Keychain
 /// to the user's other devices (iOS and macOS) running a build signed by the same team.
 enum Keychain {
-    struct Item {
+    struct Item: Hashable {
         let account: String
         let synced: Bool
+        /// Changes when the item is updated here or by iCloud Keychain.
+        let modified: Date?
     }
 
     enum KeychainError: Error, CustomStringConvertible {
@@ -48,7 +50,7 @@ enum Keychain {
         return rows.compactMap { row in
             guard let account = row[kSecAttrAccount as String] as? String else { return nil }
             let synced = (row[kSecAttrSynchronizable as String] as? NSNumber)?.boolValue ?? false
-            return Item(account: account, synced: synced)
+            return Item(account: account, synced: synced, modified: row[kSecAttrModificationDate as String] as? Date)
         }
     }
 

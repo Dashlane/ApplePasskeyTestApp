@@ -11,7 +11,8 @@ struct ContentView: View {
     @State private var acceptConditional = SharedSettings.acceptConditionalCreate
     @State private var conditionalUP = SharedSettings.conditionalCreateUserPresent
     @State private var aaguidText = SharedSettings.aaguid.uuidString.lowercased()
-    @State private var credentials: [StoredCredential] = []
+    @StateObject private var passkeys = PasskeyListModel()
+    private var credentials: [StoredCredential] { passkeys.credentials }
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -127,6 +128,16 @@ struct ContentView: View {
             .refreshable { reload() }
         }
         .onAppear(perform: reload)
+        // iCloud Keychain sends no notification when passkeys arrive from or change on other devices,
+        // so check for changes every two seconds while the app is on screen. "Inactive" counts: on the Mac, the
+        // window stays visible while Safari is in front.
+        .task(id: scenePhase) {
+            guard scenePhase != .background else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                passkeys.reloadIfChanged()
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 reload()
@@ -254,7 +265,7 @@ struct ContentView: View {
     }
 
     private func reload() {
-        credentials = CredentialStore.shared.all().sorted { $0.createdAt > $1.createdAt }
+        passkeys.reload()
     }
 
     private func restore(_ credential: StoredCredential) {
@@ -266,6 +277,39 @@ struct ContentView: View {
         let ids = Set(offsets.map { credentials[$0].credentialID })
         try? CredentialStore.shared.delete(ids: ids)
         reload()
+    }
+}
+
+/// The saved passkeys, kept up to date while the app runs:
+/// - right away when the extension (or the app) changes a passkey, through a Darwin notification;
+/// - within two seconds when iCloud Keychain syncs a change, by polling a cheap fingerprint (see ContentView).
+final class PasskeyListModel: ObservableObject {
+    @Published private(set) var credentials: [StoredCredential] = []
+    private var fingerprint: Set<Keychain.Item> = []
+
+    init() {
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, { _, observer, _, _, _ in
+            guard let observer else { return }
+            let model = Unmanaged<PasskeyListModel>.fromOpaque(observer).takeUnretainedValue()
+            DispatchQueue.main.async { model.reload() }
+        }, CredentialStore.didChangeNotification as CFString, nil, .deliverImmediately)
+    }
+
+    deinit {
+        CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque())
+    }
+
+    func reload() {
+        fingerprint = CredentialStore.shared.fingerprint()
+        let latest = CredentialStore.shared.all().sorted { $0.createdAt > $1.createdAt }
+        guard latest != credentials else { return }
+        withAnimation { credentials = latest }
+    }
+
+    /// Reloads only if a passkey was added, changed or deleted since the last reload.
+    func reloadIfChanged() {
+        if CredentialStore.shared.fingerprint() != fingerprint { reload() }
     }
 }
 
