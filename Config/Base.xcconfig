@@ -22,5 +22,9 @@ SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
 ENABLE_HARDENED_RUNTIME = YES
 // App Store Connect rejects Mac uploads without an app category.
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.developer-tools
+// Export compliance: the app only uses cryptography for passkey authentication (key pairs and signatures)
+// and to protect its own stored keys, which is exempt. Declaring it here stops App Store Connect asking for
+// each build, so Xcode Cloud builds go straight to TestFlight.
+INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
 
 #include? "Local.xcconfig"
