@@ -130,9 +130,15 @@ struct ContentView: View {
         .onAppear(perform: reload)
         // iCloud Keychain sends no notification when passkeys arrive from or change on other devices,
         // so check for changes every two seconds while the app is on screen. "Inactive" counts: on the Mac, the
-        // window stays visible while Safari is in front.
+        // window stays visible while Safari is in front. Mac apps aren't suspended, so the Mac always checks.
         .task(id: scenePhase) {
-            guard scenePhase != .background else { return }
+            #if !targetEnvironment(macCatalyst)
+            guard scenePhase != .background else {
+                Log.info("Live update: polling paused (scene phase \(scenePhase))")
+                return
+            }
+            #endif
+            Log.info("Live update: polling every 2 s (scene phase \(scenePhase))")
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
                 passkeys.reloadIfChanged()
@@ -292,8 +298,12 @@ final class PasskeyListModel: ObservableObject {
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, { _, observer, _, _, _ in
             guard let observer else { return }
             let model = Unmanaged<PasskeyListModel>.fromOpaque(observer).takeUnretainedValue()
-            DispatchQueue.main.async { model.reload() }
+            DispatchQueue.main.async {
+                Log.info("Live update: change notification received")
+                model.reload()
+            }
         }, CredentialStore.didChangeNotification as CFString, nil, .deliverImmediately)
+        Log.info("Live update: listening for \(CredentialStore.didChangeNotification)")
     }
 
     deinit {
@@ -304,12 +314,16 @@ final class PasskeyListModel: ObservableObject {
         fingerprint = CredentialStore.shared.fingerprint()
         let latest = CredentialStore.shared.all().sorted { $0.createdAt > $1.createdAt }
         guard latest != credentials else { return }
+        Log.info("Live update: list now shows \(latest.count) passkey(s), was \(credentials.count)")
         withAnimation { credentials = latest }
     }
 
     /// Reloads only if a passkey was added, changed or deleted since the last reload.
     func reloadIfChanged() {
-        if CredentialStore.shared.fingerprint() != fingerprint { reload() }
+        let current = CredentialStore.shared.fingerprint()
+        guard current != fingerprint else { return }
+        Log.info("Live update: polling saw a Keychain change (\(fingerprint.count) → \(current.count) item(s))")
+        reload()
     }
 }
 
