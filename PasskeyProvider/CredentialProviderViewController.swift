@@ -71,7 +71,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             )
 
             // Wait until iOS's passkey list knows about the new passkey before completing, as other providers do.
-            try CredentialStore.shared.add(StoredCredential(
+            try CredentialStore.shared.add(try StoredCredential(
                 credentialID: credentialID,
                 rpID: rpID,
                 userName: identity.userName,
@@ -79,7 +79,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 algorithm: algorithm,
                 privateKey: key.privateKey,
                 cosePublicKey: key.cosePublicKey,
-                createdAt: Date()
+                createdAt: Date(),
+                synced: SharedSettings.syncWithICloud
             )) { [weak self] in
                 DispatchQueue.main.async {
                     guard let self else { return }
@@ -107,12 +108,18 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             .filter { allowed.isEmpty || allowed.contains($0.credentialID) }
         Log.info("Showing \(credentials.count) matching passkey(s): \(credentials.map { "\($0.userName) \($0.algorithm.label) \($0.credentialID.hex)" })")
 
+        showPicker(rpID: rpID, credentials: credentials, preselected: nil, clientDataHash: requestParameters.clientDataHash)
+    }
+
+    /// Shows our passkey list so the user sees each passkey's algorithm and picks the one to sign in with.
+    private func showPicker(rpID: String, credentials: [StoredCredential], preselected: Data?, clientDataHash: Data) {
         show(CredentialPickerView(
             rpID: rpID,
             credentials: credentials,
-            onSelect: { [weak self] credential in
-                Log.info("User picked \(credential.credentialID.hex)")
-                self?.completeAssertion(with: credential, clientDataHash: requestParameters.clientDataHash, interactive: true)
+            preselectedID: preselected,
+            onSelect: { [weak self] credential, userVerified in
+                Log.info("User picked \(credential.userName) \(credential.algorithm.label) \(credential.credentialID.hex), UV flag \(userVerified ? "set" : "not set")")
+                self?.completeAssertion(with: credential, clientDataHash: clientDataHash, userVerified: userVerified, interactive: true)
             },
             onCancel: { [weak self] in
                 Log.info("User tapped Cancel on passkey list")
@@ -128,13 +135,11 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 
     /// User picked one of our passkeys directly in the system UI (QuickType bar / passkey sheet).
+    /// We always ask for our own UI instead, so the user sees the passkey's algorithm before signing in:
+    /// `.userInteractionRequired` makes the system call `prepareInterfaceToProvideCredential(for:)`.
     override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
-        Log.info("provideCredentialWithoutUserInteraction called with \(type(of: credentialRequest))")
-        guard let found = lookup(credentialRequest) else {
-            cancel(.credentialIdentityNotFound)
-            return
-        }
-        completeAssertion(with: found.credential, clientDataHash: found.clientDataHash, interactive: false)
+        Log.info("provideCredentialWithoutUserInteraction called with \(type(of: credentialRequest)). Asking for UI to show the passkey list.")
+        cancel(.userInteractionRequired)
     }
 
     override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
@@ -143,7 +148,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             showError(CryptoEngineError.security("This passkey is no longer stored in Passkey Test."))
             return
         }
-        completeAssertion(with: found.credential, clientDataHash: found.clientDataHash, interactive: true)
+        let rpID = found.credential.rpID
+        let credentials = CredentialStore.shared.credentials(forRP: rpID)
+        Log.info("System sheet chose \(found.credential.credentialID.hex). Showing \(credentials.count) passkey(s) for \(rpID)")
+        showPicker(rpID: rpID, credentials: credentials, preselected: found.credential.credentialID, clientDataHash: found.clientDataHash)
     }
 
     override func prepareInterfaceForExtensionConfiguration() {
@@ -168,13 +176,13 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         return (credential, request.clientDataHash)
     }
 
-    private func completeAssertion(with credential: StoredCredential, clientDataHash: Data, interactive: Bool) {
+    private func completeAssertion(with credential: StoredCredential, clientDataHash: Data, userVerified: Bool, interactive: Bool) {
         do {
-            let authenticatorData = WebAuthn.authenticatorData(rpID: credential.rpID, flags: WebAuthn.defaultFlags)
+            let authenticatorData = WebAuthn.authenticatorData(rpID: credential.rpID, flags: WebAuthn.flags(userVerified: userVerified))
             let signature = try CryptoEngine.sign(credential.algorithm,
-                                                  privateKey: credential.privateKey,
+                                                  privateKey: try credential.decryptPrivateKey(),
                                                   message: authenticatorData + clientDataHash)
-            Log.info("Signed with \(credential.algorithm.label). UV flag: \(SharedSettings.setUserVerifiedFlag). authenticatorData=\(authenticatorData.hex) signature (\(signature.count) bytes)=\(signature.hex)")
+            Log.info("Signed with \(credential.algorithm.label). UV flag: \(userVerified). authenticatorData=\(authenticatorData.hex) signature (\(signature.count) bytes)=\(signature.hex)")
             let assertion = ASPasskeyAssertionCredential(
                 userHandle: credential.userHandle,
                 relyingParty: credential.rpID,

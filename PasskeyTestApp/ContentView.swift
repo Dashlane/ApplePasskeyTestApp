@@ -7,8 +7,10 @@ struct ContentView: View {
     @State private var selected = SharedSettings.selectedAlgorithm
     @State private var honorRP = SharedSettings.honorRPAlgorithms
     @State private var setUV = SharedSettings.setUserVerifiedFlag
+    @State private var syncWithICloud = SharedSettings.syncWithICloud
     @State private var aaguidText = SharedSettings.aaguid.uuidString.lowercased()
     @State private var credentials: [StoredCredential] = []
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
@@ -33,6 +35,14 @@ struct ContentView: View {
 
                 aaguidSection
 
+                Section {
+                    Toggle("Sync with iCloud Keychain", isOn: $syncWithICloud)
+                } footer: {
+                    Text(syncWithICloud
+                         ? "New passkeys sync to your other iPhones, iPads and Macs signed in to the same Apple Account with iCloud Keychain on. Existing passkeys keep their setting."
+                         : "New passkeys stay on this device. Existing passkeys keep their setting.")
+                }
+
                 ForEach(AlgorithmFamily.allCases) { family in
                     Section(family.rawValue) {
                         ForEach(PasskeyAlgorithm.allCases.filter { $0.family == family }) { alg in
@@ -46,12 +56,25 @@ struct ContentView: View {
                         Text("None yet").foregroundStyle(.secondary)
                     }
                     ForEach(credentials) { credential in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(credential.rpID).font(.headline)
-                            Text(credential.userName).font(.subheadline)
-                            Text("\(credential.algorithm.label) · \(credential.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                        Button {
+                            openWebsite(of: credential)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(credential.rpID).font(.headline)
+                                    Text(credential.userName).font(.subheadline)
+                                    Text("\(credential.algorithm.label) · \(credential.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: credential.isSynced ? "icloud" : "iphone")
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityLabel(credential.isSynced ? "Synced with iCloud Keychain" : "This device only")
+                                Image(systemName: "safari").foregroundStyle(.tint)
+                            }
+                            .contentShape(Rectangle())
                         }
                     }
                     .onDelete(perform: delete)
@@ -62,7 +85,11 @@ struct ContentView: View {
         }
         .onAppear(perform: reload)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { reload() }
+            if phase == .active {
+                reload()
+                // Passkeys may have arrived from other devices through iCloud Keychain.
+                CredentialStore.shared.refreshIdentityStore()
+            }
         }
         .onChange(of: selected) { _, value in
             SharedSettings.selectedAlgorithm = value
@@ -71,6 +98,10 @@ struct ContentView: View {
         .onChange(of: honorRP) { _, value in
             SharedSettings.honorRPAlgorithms = value
             Log.info("User set honorRP=\(value)")
+        }
+        .onChange(of: syncWithICloud) { _, value in
+            SharedSettings.syncWithICloud = value
+            Log.info("User set syncWithICloud=\(value)")
         }
         .onChange(of: setUV) { _, value in
             SharedSettings.setUserVerifiedFlag = value
@@ -113,6 +144,19 @@ struct ContentView: View {
                 Text("New passkeys claim to come from the authenticator with this AAGUID.")
             }
         }
+    }
+
+    /// Opens https://<RP ID> in the default browser, to sign in with the passkey from there.
+    private func openWebsite(of credential: StoredCredential) {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = credential.rpID
+        guard let url = components.url else {
+            Log.error("Can't build a URL from RP ID \(credential.rpID)")
+            return
+        }
+        Log.info("Opening \(url.absoluteString) for passkey \(credential.credentialID.hex)")
+        openURL(url)
     }
 
     private func setAAGUID(_ uuid: UUID) {

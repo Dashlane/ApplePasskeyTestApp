@@ -15,6 +15,8 @@
 		1B0000000000000000000006 /* WebAuthn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000007 /* WebAuthn.swift */; };
 		1B0000000000000000000007 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000008 /* CredentialStore.swift */; };
 		1B0000000000000000000008 /* SharedSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000009 /* SharedSettings.swift */; };
+		1B0000000000000000000060 /* KeyVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000060 /* KeyVault.swift */; };
+		1B0000000000000000000061 /* KeyVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000060 /* KeyVault.swift */; };
 		1B0000000000000000000011 /* Algorithm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000004 /* Algorithm.swift */; };
 		1B0000000000000000000012 /* CBOR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000005 /* CBOR.swift */; };
 		1B0000000000000000000013 /* CryptoEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0000000000000000000006 /* CryptoEngine.swift */; };
@@ -63,6 +65,7 @@
 		1F0000000000000000000007 /* WebAuthn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthn.swift; sourceTree = "<group>"; };
 		1F0000000000000000000008 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
 		1F0000000000000000000009 /* SharedSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedSettings.swift; sourceTree = "<group>"; };
+		1F0000000000000000000060 /* KeyVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyVault.swift; sourceTree = "<group>"; };
 		1F000000000000000000000A /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialProviderViewController.swift; sourceTree = "<group>"; };
 		1F000000000000000000000B /* ProviderViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderViews.swift; sourceTree = "<group>"; };
 		1F000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -129,6 +132,7 @@
 				1F0000000000000000000007 /* WebAuthn.swift */,
 				1F0000000000000000000008 /* CredentialStore.swift */,
 				1F0000000000000000000009 /* SharedSettings.swift */,
+				1F0000000000000000000060 /* KeyVault.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -278,6 +282,7 @@
 				1B0000000000000000000006 /* WebAuthn.swift in Sources */,
 				1B0000000000000000000007 /* CredentialStore.swift in Sources */,
 				1B0000000000000000000008 /* SharedSettings.swift in Sources */,
+				1B0000000000000000000060 /* KeyVault.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -291,6 +296,7 @@
 				1B0000000000000000000014 /* WebAuthn.swift in Sources */,
 				1B0000000000000000000015 /* CredentialStore.swift in Sources */,
 				1B0000000000000000000016 /* SharedSettings.swift in Sources */,
+				1B0000000000000000000061 /* KeyVault.swift in Sources */,
 				1B0000000000000000000017 /* CredentialProviderViewController.swift in Sources */,
 				1B0000000000000000000018 /* ProviderViews.swift in Sources */,
 			);
@@ -363,7 +369,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = PasskeyTestApp/PasskeyTestApp.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "PasskeyTestApp/PasskeyTestApp-macOS.entitlements";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PasskeyTestApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Passkey Test";
@@ -390,7 +396,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = PasskeyTestApp/PasskeyTestApp.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "PasskeyTestApp/PasskeyTestApp-macOS.entitlements";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PasskeyTestApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Passkey Test";
@@ -417,7 +423,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = PasskeyProvider/PasskeyProvider.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "PasskeyProvider/PasskeyProvider-macOS.entitlements";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PasskeyProvider/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Passkey Test";
@@ -440,7 +446,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = PasskeyProvider/PasskeyProvider.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "PasskeyProvider/PasskeyProvider-macOS.entitlements";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PasskeyProvider/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Passkey Test";

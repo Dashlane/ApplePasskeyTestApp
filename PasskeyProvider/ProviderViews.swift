@@ -134,25 +134,58 @@ struct RegistrationView: View {
 
 struct CredentialPickerView: View {
     let rpID: String
-    let credentials: [StoredCredential]
-    let onSelect: (StoredCredential) -> Void
+    let onSelect: (_ credential: StoredCredential, _ userVerified: Bool) -> Void
     let onCancel: () -> Void
+    /// The passkey chosen in the system sheet, if any. It's listed first and marked.
+    let preselectedID: Data?
+    /// Newest first, with the system sheet's choice on top.
+    private let credentials: [StoredCredential]
+
+    /// Starts from the app's "Set UV flag" switch; changing it here only affects this sign-in.
+    @State private var userVerified = SharedSettings.setUserVerifiedFlag
+
+    init(rpID: String,
+         credentials: [StoredCredential],
+         preselectedID: Data? = nil,
+         onSelect: @escaping (_ credential: StoredCredential, _ userVerified: Bool) -> Void,
+         onCancel: @escaping () -> Void) {
+        self.rpID = rpID
+        self.preselectedID = preselectedID
+        self.onSelect = onSelect
+        self.onCancel = onCancel
+        self.credentials = credentials.sorted {
+            let first = $0.credentialID == preselectedID, second = $1.credentialID == preselectedID
+            return first != second ? first : $0.createdAt > $1.createdAt
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                if credentials.isEmpty {
-                    Text("No passkeys for \(rpID) in Passkey Test.").foregroundStyle(.secondary)
-                }
-                ForEach(credentials) { credential in
-                    Button {
-                        onSelect(credential)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(credential.userName).font(.headline)
-                            Text(credential.algorithm.label).font(.caption).foregroundStyle(.secondary)
+                Section {
+                    if credentials.isEmpty {
+                        Text("No passkeys for \(rpID) in Passkey Test.").foregroundStyle(.secondary)
+                    }
+                    ForEach(credentials) { credential in
+                        Button {
+                            onSelect(credential, userVerified)
+                        } label: {
+                            row(credential)
                         }
                     }
+                } header: {
+                    Text("Choose a passkey")
+                } footer: {
+                    if !credentials.isEmpty {
+                        Text("Tap a passkey to sign in with it.")
+                    }
+                }
+                Section {
+                    Toggle("Set UV flag", isOn: $userVerified)
+                } footer: {
+                    Text(userVerified
+                         ? "The sign-in response claims the user was verified (UV = 1)."
+                         : "The sign-in response doesn't claim user verification (UV = 0).")
                 }
             }
             .navigationTitle(rpID)
@@ -163,6 +196,31 @@ struct CredentialPickerView: View {
                 }
             }
         }
+    }
+
+    private func row(_ credential: StoredCredential) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(credential.userName).font(.headline).foregroundStyle(.primary)
+                Text(credential.algorithm.label)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.tint)
+                Text(credential.algorithm.detail).font(.caption).foregroundStyle(.secondary)
+                Text("Created \(credential.createdAt.formatted(date: .abbreviated, time: .shortened)) · ID \(credential.credentialID.hex.prefix(12))…")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if credential.credentialID == preselectedID {
+                Text("Chosen")
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.tint.opacity(0.15), in: Capsule())
+                    .foregroundStyle(.tint)
+            }
+        }
+        .contentShape(Rectangle())
     }
 }
 

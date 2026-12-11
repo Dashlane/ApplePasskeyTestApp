@@ -8,6 +8,7 @@ enum SharedSettings {
     private static let honorRPKey = "honorRPAlgorithms"
     private static let userVerifiedKey = "setUserVerifiedFlag"
     private static let aaguidKey = "aaguid"
+    private static let syncKey = "syncWithICloud"
 
     /// Passkey Test's own AAGUID, used unless the user sets another one in the app.
     static let defaultAAGUID = UUID(uuidString: "9356E375-8492-4203-80D8-923EE6DE54D4")!
@@ -33,6 +34,12 @@ enum SharedSettings {
     static var setUserVerifiedFlag: Bool {
         get { defaults.object(forKey: userVerifiedKey) as? Bool ?? true }
         set { defaults.set(newValue, forKey: userVerifiedKey) }
+    }
+
+    /// New passkeys sync with iCloud Keychain (on, the default) or stay on this device. Existing passkeys keep their setting.
+    static var syncWithICloud: Bool {
+        get { defaults.object(forKey: syncKey) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: syncKey) }
     }
 
     /// AAGUID written into the attested credential data of new passkeys. Lets you pose as another

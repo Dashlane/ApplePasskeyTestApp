@@ -6,7 +6,7 @@ Apple's built-in passkeys always use ES256 (P-256). With Passkey Test you pick a
 
 <p align="center"><img src="PasskeyTestApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png" width="128" alt="Passkey Test icon"></p>
 
-> **Test tool only.** Private keys are stored unencrypted in the app's App Group container. Don't use it for real accounts.
+> **Test tool only.** Don't use it for real accounts. Passkeys are stored in the Keychain, synced through iCloud Keychain unless you turn that off. Private keys are also encrypted with AES-256-GCM, using a master key in the Keychain, and are decrypted only to sign. That protects them at rest, but not as well as a hardware-bound authenticator.
 
 ---
 
@@ -84,6 +84,12 @@ The same app and extension run on macOS 14+ through **Mac Catalyst**. Every algo
 2. Turn on the provider in **System Settings › General › AutoFill & Passwords** (macOS 15+), or **System Settings › Passwords › Password Options** (macOS 14). Switch on **Passkey Test**.
 3. Create a passkey on a website in **Safari** and choose **Passkey Test**. Other browsers' support for third-party passkey providers on macOS varies.
 
+Both targets share the passkeys and master keys through the *Keychain Sharing* group `<BUNDLE_ID_PREFIX>.shared`, set in the entitlements files. All provisioning profiles allow it, so it needs no setup. The Mac build uses the same group, so synced passkeys move between iOS and macOS.
+
+### Syncing
+
+Passkeys sync through iCloud Keychain between devices that are signed in to the same Apple Account, have iCloud Keychain switched on, and run builds signed by the same team. A passkey from another device shows up in the system's passkey sheet after you open Passkey Test once on that device. Deleting a synced passkey deletes it everywhere.
+
 The Mac build uses its own entitlements files (`*-macOS.entitlements`), which add the App Sandbox that Mac apps require. It keeps the same bundle IDs and App Group as iOS. If signing fails on the App Group, open **Signing & Capabilities** with the Mac destination selected and let Xcode fix the provisioning.
 
 ---
@@ -94,7 +100,7 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 2. In Safari, go to a site that supports passkeys, such as [webauthn.io](https://webauthn.io), and start creating a passkey.
 3. When iOS asks where to save it, choose **Passkey Test**.
 4. The confirmation screen shows the website, the algorithm being used, and the algorithms the site asked for. If the site didn't list your algorithm, it warns that it's forcing it. You can pick a different algorithm for this passkey on that screen: the algorithms the site asked for come first, in the site's order of preference, followed by all the others. Tap **Create**.
-5. Sign in to test signature verification.
+5. Sign in to test signature verification. After you pick Passkey Test in the system sheet, the app shows its own list of your passkeys for that site, with each one's algorithm and creation date. The one you picked in the sheet is marked *Chosen*. Tap the one to sign in with.
 
 ### Options
 
@@ -102,12 +108,14 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 |---|---|---|
 | Algorithm | App, main list | The algorithm for new passkeys. |
 | Fall back to the RP's algorithms | App | Off (default): always use the selected algorithm. On: if the site doesn't list it, use the first algorithm the site lists that the app supports. |
+| Sync with iCloud Keychain | App | On (default): new passkeys sync to your other iPhones, iPads and Macs through iCloud Keychain. Off: new passkeys stay on this device. Each saved passkey shows a cloud or device icon. |
 | AAGUID | App | The AAGUID in new passkeys. Type one (with or without dashes), or use *Default*, *All zeros* or *Random*. Useful for testing a website's authenticator allow list. |
 | Set UV flag | App | Whether registrations and sign-ins claim *user verified* (UV). On by default. |
 | Algorithm | Passkey-creation screen | Overrides the app's algorithm for that one passkey. |
 | Set UV flag | Passkey-creation screen | Overrides the app setting for that one passkey. |
+| Set UV flag | Sign-in passkey list | Overrides the app setting for that one sign-in. |
 
-Saved passkeys appear at the bottom of the app. Swipe to delete.
+Saved passkeys appear at the bottom of the app. Tap one to open its website (`https://` + the RP ID) in your browser, or swipe to delete it.
 
 ---
 
