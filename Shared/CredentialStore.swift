@@ -127,6 +127,7 @@ final class CredentialStore {
     static let didChangeNotification = "\(appGroupIdentifier).passkeysChanged"
 
     private func postChange() {
+        Log.info("Live update: posting \(Self.didChangeNotification)")
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
                                              CFNotificationName(Self.didChangeNotification as CFString), nil, nil, true)
     }
