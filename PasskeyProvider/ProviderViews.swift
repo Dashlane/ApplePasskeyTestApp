@@ -138,7 +138,7 @@ struct CredentialPickerView: View {
     let onCancel: () -> Void
     /// The passkey chosen in the system sheet, if any. It's listed first and marked.
     let preselectedID: Data?
-    /// Newest first, with the system sheet's choice on top.
+    /// Newest first, with the system sheet's choice on top and passkeys the website deleted at the bottom.
     private let credentials: [StoredCredential]
 
     /// Starts from the app's "Set UV flag" switch; changing it here only affects this sign-in.
@@ -155,7 +155,9 @@ struct CredentialPickerView: View {
         self.onCancel = onCancel
         self.credentials = credentials.sorted {
             let first = $0.credentialID == preselectedID, second = $1.credentialID == preselectedID
-            return first != second ? first : $0.createdAt > $1.createdAt
+            if first != second { return first }
+            if $0.isDeletedByWebsite != $1.isDeletedByWebsite { return !$0.isDeletedByWebsite }
+            return $0.createdAt > $1.createdAt
         }
     }
 
@@ -176,7 +178,9 @@ struct CredentialPickerView: View {
                 } header: {
                     Text("Choose a passkey")
                 } footer: {
-                    if !credentials.isEmpty {
+                    if credentials.contains(where: \.isDeletedByWebsite) {
+                        Text("Tap a passkey to sign in with it. Passkeys marked as deleted by the website can still be used, to test how it handles them.")
+                    } else if !credentials.isEmpty {
                         Text("Tap a passkey to sign in with it.")
                     }
                 }
@@ -209,15 +213,30 @@ struct CredentialPickerView: View {
                 Text("Created \(credential.createdAt.formatted(date: .abbreviated, time: .shortened)) · ID \(credential.credentialID.hex.prefix(12))…")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
+                if let deletion = credential.deletedByWebsite {
+                    Text("Deleted by the website \(deletion.date.formatted(date: .abbreviated, time: .shortened)) (\(deletion.signal))")
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                }
             }
             Spacer()
-            if credential.credentialID == preselectedID {
-                Text("Chosen")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(.tint.opacity(0.15), in: Capsule())
-                    .foregroundStyle(.tint)
+            VStack(alignment: .trailing, spacing: 4) {
+                if credential.credentialID == preselectedID {
+                    Text("Chosen")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.tint.opacity(0.15), in: Capsule())
+                        .foregroundStyle(.tint)
+                }
+                if credential.isDeletedByWebsite {
+                    Text("Deleted")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.red.opacity(0.15), in: Capsule())
+                        .foregroundStyle(.red)
+                }
             }
         }
         .contentShape(Rectangle())
