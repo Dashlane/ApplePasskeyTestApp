@@ -171,3 +171,13 @@ PasskeyTestApp/    The app: algorithm picker, settings, saved passkeys, log view
 PasskeyProvider/   The credential provider extension: passkey creation and sign-in
 Shared/            Code used by both: algorithms, CBOR/COSE, crypto, WebAuthn data, storage, settings, logging
 ```
+
+---
+
+## License
+
+Copyright 2026 Dashlane SAS
+
+Licensed under the [Apache License, Version 2.0](LICENSE). You may not use this project except in compliance with the License. Unless required by applicable law or agreed to in writing, it is distributed on an "AS IS" basis, without warranties or conditions of any kind.
+
+The [OpenSSL-Package](https://github.com/krzyzanowskim/OpenSSL-Package) dependency is distributed under its own license.
