@@ -170,6 +170,7 @@ Config/            Base.xcconfig (committed) + Local.xcconfig (yours, git-ignore
 PasskeyTestApp/    The app: algorithm picker, settings, saved passkeys, log viewer, icon
 PasskeyProvider/   The credential provider extension: passkey creation and sign-in
 Shared/            Code used by both: algorithms, CBOR/COSE, crypto, WebAuthn data, storage, settings, logging
+ci_scripts/        Xcode Cloud: ci_post_clone.sh creates Config/Local.xcconfig from the workflow's team and bundle ID
 ```
 
 ---
