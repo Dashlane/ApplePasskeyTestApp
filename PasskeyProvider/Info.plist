@@ -16,6 +16,8 @@
 				<false/>
 				<key>SupportsCredentialUpdate</key>
 				<true/>
+				<key>SupportsConditionalPasskeyRegistration</key>
+				<true/>
 			</dict>
 			<key>ASCredentialProviderExtensionShowsConfigurationUI</key>
 			<false/>

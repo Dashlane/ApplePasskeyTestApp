@@ -12,8 +12,10 @@ enum WebAuthn {
     /// read at the moment of each registration or sign-in.
     static var defaultFlags: Flags { flags(userVerified: SharedSettings.setUserVerifiedFlag) }
 
-    static func flags(userVerified: Bool) -> Flags {
-        var flags: Flags = [.userPresent, .backupEligible, .backedUp]
+    /// BE and BS are always set. UP is only left out for conditional create, when the user chose to.
+    static func flags(userVerified: Bool, userPresent: Bool = true) -> Flags {
+        var flags: Flags = [.backupEligible, .backedUp]
+        if userPresent { flags.insert(.userPresent) }
         if userVerified { flags.insert(.userVerified) }
         return flags
     }

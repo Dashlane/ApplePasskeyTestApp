@@ -44,10 +44,44 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         ))
     }
 
+    /// Conditional create (WebAuthn mediation "conditional", automatic passkey upgrades), iOS 18 / macOS 15+.
+    /// No UI is allowed. Apple leaves the conditions to the provider: a password manager would check for a matching
+    /// saved password filled recently. Passkey Test has no passwords, so the app's "Accept conditional create"
+    /// switch decides alone.
+    @available(iOS 18.0, macCatalyst 18.0, *)
+    override func performWithoutUserInteractionIfPossible(passkeyRegistration registrationRequest: ASPasskeyCredentialRequest) {
+        Log.info("performWithoutUserInteractionIfPossible(passkeyRegistration:) called: conditional create. \(describe(registrationRequest))")
+        guard SharedSettings.acceptConditionalCreate else {
+            Log.info("Conditional create declined: \"Accept conditional create\" is off in the app")
+            cancel(.failed)
+            return
+        }
+        guard let identity = registrationRequest.credentialIdentity as? ASPasskeyCredentialIdentity else {
+            Log.error("credentialIdentity is \(type(of: registrationRequest.credentialIdentity)), not ASPasskeyCredentialIdentity")
+            cancel(.failed)
+            return
+        }
+        // Like a real password manager: don't upgrade an account that already has one of our passkeys.
+        if let existing = CredentialStore.shared.credentials(forRP: identity.relyingPartyIdentifier)
+            .first(where: { $0.userHandle == identity.userHandle && !$0.isDeletedByWebsite }) {
+            Log.info("Conditional create declined: this user already has passkey \(existing.credentialID.hex) in Passkey Test")
+            cancel(.failed)
+            return
+        }
+        let rpAlgorithms = registrationRequest.supportedAlgorithms.map { Int($0.rawValue) }
+        let algorithm = SharedSettings.algorithmForRegistration(rpAlgorithms: rpAlgorithms)
+        let userPresent = SharedSettings.conditionalCreateUserPresent
+        Log.info("Conditional create accepted with \(algorithm.label). RP listed it: \(rpAlgorithms.contains(algorithm.rawValue)). UP flag: \(userPresent), UV flag: \(SharedSettings.setUserVerifiedFlag)")
+        register(request: registrationRequest, identity: identity, algorithm: algorithm,
+                 userVerified: SharedSettings.setUserVerifiedFlag, userPresent: userPresent, conditional: true)
+    }
+
     private func register(request: ASPasskeyCredentialRequest,
                           identity: ASPasskeyCredentialIdentity,
                           algorithm: PasskeyAlgorithm,
-                          userVerified: Bool) {
+                          userVerified: Bool,
+                          userPresent: Bool = true,
+                          conditional: Bool = false) {
         do {
             let key = try CryptoEngine.generate(algorithm)
             Log.info("Generated \(algorithm.label) key. Private \(key.privateKey.count) bytes, COSE public key \(key.cosePublicKey.count) bytes: \(key.cosePublicKey.hex)")
@@ -55,7 +89,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             let rpID = identity.relyingPartyIdentifier
             let authenticatorData = WebAuthn.authenticatorData(
                 rpID: rpID,
-                flags: WebAuthn.flags(userVerified: userVerified),
+                flags: WebAuthn.flags(userVerified: userVerified, userPresent: userPresent),
                 attested: (credentialID: credentialID, cosePublicKey: key.cosePublicKey)
             )
             let attestationObject = WebAuthn.noneAttestationObject(authenticatorData: authenticatorData)
@@ -80,7 +114,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 privateKey: key.privateKey,
                 cosePublicKey: key.cosePublicKey,
                 createdAt: Date(),
-                synced: SharedSettings.syncWithICloud
+                synced: SharedSettings.syncWithICloud,
+                conditional: conditional
             )) { [weak self] in
                 DispatchQueue.main.async {
                     guard let self else { return }
@@ -92,7 +127,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             }
         } catch {
             Log.error("Registration failed: \(error)")
-            showError(error)
+            // Conditional create can't show UI.
+            if conditional { cancel(.failed) } else { showError(error) }
         }
     }
 

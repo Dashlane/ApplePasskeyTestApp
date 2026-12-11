@@ -34,13 +34,16 @@ struct StoredCredential: Codable, Identifiable, Hashable {
     /// Marked as deleted by the website (Signals API). Kept so it can be inspected or restored, but no longer
     /// offered to the system's passkey sheets.
     var deletedByWebsite: WebsiteDeletion?
+    /// Created without UI by a conditional create (automatic passkey upgrade). nil in older passkeys.
+    var createdConditionally: Bool?
 
     var id: Data { credentialID }
     var isSynced: Bool { synced ?? false }
     var isDeletedByWebsite: Bool { deletedByWebsite != nil }
+    var isConditional: Bool { createdConditionally ?? false }
 
     init(credentialID: Data, rpID: String, userName: String, userHandle: Data, algorithm: PasskeyAlgorithm,
-         privateKey: Data, cosePublicKey: Data, createdAt: Date, synced: Bool) throws {
+         privateKey: Data, cosePublicKey: Data, createdAt: Date, synced: Bool, conditional: Bool = false) throws {
         self.credentialID = credentialID
         self.rpID = rpID
         self.userName = userName
@@ -52,6 +55,7 @@ struct StoredCredential: Codable, Identifiable, Hashable {
         self.cosePublicKey = cosePublicKey
         self.createdAt = createdAt
         self.synced = synced
+        self.createdConditionally = conditional ? true : nil
     }
 
     /// The plain private key, for signing. Don't keep it around.

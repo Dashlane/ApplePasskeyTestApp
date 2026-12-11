@@ -121,11 +121,26 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 | Sync with iCloud Keychain | App | On (default): new passkeys sync to your other iPhones, iPads and Macs through iCloud Keychain. Off: new passkeys stay on this device. Each saved passkey shows a cloud or device icon. |
 | AAGUID | App | The AAGUID in new passkeys. Type one (with or without dashes), or use *Default*, *All zeros* or *Random*. Useful for testing a website's authenticator allow list. |
 | Set UV flag | App | Whether registrations and sign-ins claim *user verified* (UV). On by default. |
+| Accept conditional create | App | Off (default): decline websites' automatic passkey upgrades. On: accept every one, with no prompt. See [Conditional create](#conditional-create). |
+| Set UP flag | App, under *Accept conditional create* | Whether passkeys made by conditional create claim *user present* (UP). Off by default. |
 | Algorithm | Passkey-creation screen | Overrides the app's algorithm for that one passkey. |
 | Set UV flag | Passkey-creation screen | Overrides the app setting for that one passkey. |
 | Set UV flag | Sign-in passkey list | Overrides the app setting for that one sign-in. |
 
 Saved passkeys appear at the bottom of the app. Tap one to open its website (`https://` + the RP ID) in your browser, or swipe to delete it.
+
+### Conditional create
+
+On iOS 18 and macOS 15 or later, websites can ask for a passkey without a prompt: they call `navigator.credentials.create()` with `mediation: "conditional"`, usually right after a password sign-in. This is also called an automatic passkey upgrade. The system passes these requests to the provider, which can't show any UI and either creates the passkey or declines.
+
+A real password manager only accepts if it has a saved password for that account that it filled recently. Passkey Test has no passwords, so the **Accept conditional create** switch decides on its own:
+
+- **Off** (default): every request is declined, as when a password manager's conditions aren't met.
+- **On**: every request creates a passkey with your selected algorithm, AAGUID and UV setting, unless that user already has a passkey for the site in Passkey Test. **Set UP flag** is off by default, so the passkey has UP = 0, which WebAuthn allows only for conditional create.
+
+These passkeys are labelled *Created by conditional create* in the app, and each request is written to the logs.
+
+> **Not yet confirmed:** iOS may check by itself that the provider just filled a password for that account before calling it. If it does, a provider that only serves passkeys never receives these requests. The logs show `performWithoutUserInteractionIfPossible(passkeyRegistration:)` when one arrives.
 
 ### WebAuthn Signals API
 
