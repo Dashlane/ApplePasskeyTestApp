@@ -28,6 +28,17 @@ struct RegistrationView: View {
 
     private var rpListsAlgorithm: Bool { rpAlgorithms.contains(algorithm.rawValue) }
 
+    private var hasUnsupportedRPAlgorithm: Bool {
+        rpAlgorithms.contains { PasskeyAlgorithm(rawValue: $0)?.isAvailable != true }
+    }
+
+    /// Algorithms of this family that the app can create but the website didn't list.
+    private func unrequestedAlgorithms(in family: AlgorithmFamily) -> [PasskeyAlgorithm] {
+        PasskeyAlgorithm.allCases.filter {
+            $0.family == family && $0.isAvailable && !rpAlgorithms.contains($0.rawValue)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -63,31 +74,29 @@ struct RegistrationView: View {
                         if let candidate = PasskeyAlgorithm(rawValue: id), candidate.isAvailable {
                             algorithmRow(candidate, rank: index + 1)
                         } else {
-                            HStack {
-                                rankLabel(index + 1)
-                                Text(PasskeyAlgorithm.label(forCOSE: id))
-                                Spacer()
-                                Text("Not supported").font(.caption).foregroundStyle(.secondary)
-                            }
-                            .foregroundStyle(.secondary)
+                            unsupportedRow(id, rank: index + 1)
                         }
                     }
                 } header: {
                     Text("Requested by the website")
                 } footer: {
                     if !rpAlgorithms.isEmpty {
-                        Text("In the website's order of preference.")
+                        Text(hasUnsupportedRPAlgorithm
+                             ? "In the website's order of preference. Algorithms Passkey Test doesn't support are listed but can't be selected."
+                             : "In the website's order of preference.")
                     }
                 }
-                ForEach(AlgorithmFamily.allCases) { family in
-                    let others = PasskeyAlgorithm.allCases.filter {
-                        $0.family == family && $0.isAvailable && !rpAlgorithms.contains($0.rawValue)
-                    }
-                    if !others.isEmpty {
-                        Section(family.rawValue) {
-                            ForEach(others) { candidate in
-                                algorithmRow(candidate)
-                            }
+                let families = AlgorithmFamily.allCases.filter { !unrequestedAlgorithms(in: $0).isEmpty }
+                ForEach(families) { family in
+                    Section {
+                        ForEach(unrequestedAlgorithms(in: family)) { candidate in
+                            algorithmRow(candidate)
+                        }
+                    } header: {
+                        Text(rpAlgorithms.isEmpty ? family.rawValue : "Not requested: \(family.rawValue)")
+                    } footer: {
+                        if family == families.last && !rpAlgorithms.isEmpty {
+                            Text("Supported by Passkey Test but not in the website's list. Choose one to test an algorithm the website accepts without advertising it.")
                         }
                     }
                 }
@@ -122,6 +131,24 @@ struct RegistrationView: View {
             }
             .contentShape(Rectangle())
         }
+    }
+
+    /// A website-requested algorithm the app can't create: shown so the list matches the request, but not selectable.
+    private func unsupportedRow(_ id: Int, rank: Int) -> some View {
+        HStack {
+            rankLabel(rank)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(PasskeyAlgorithm.label(forCOSE: id))
+                Text(PasskeyAlgorithm(rawValue: id)?.unavailableReason
+                     ?? "Requested by the website, but Passkey Test doesn't support it.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            Spacer()
+            Image(systemName: "nosign")
+        }
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 
     private func rankLabel(_ rank: Int) -> some View {

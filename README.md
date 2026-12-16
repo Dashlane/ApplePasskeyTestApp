@@ -125,7 +125,7 @@ The Mac build uses its own entitlements files (`*-macOS.entitlements`), which ad
 | Set UV flag | App | Whether registrations and sign-ins claim *user verified* (UV). On by default. |
 | Accept conditional create | App | Off (default): decline websites' automatic passkey upgrades. On: accept every one, with no prompt. See [Conditional create](#conditional-create). |
 | Set UP flag | App, under *Accept conditional create* | Whether passkeys made by conditional create claim *user present* (UP). Off by default. |
-| Algorithm | Passkey-creation screen | Overrides the app's algorithm for that one passkey. |
+| Algorithm | Passkey-creation screen | Overrides the app's algorithm for that one passkey. The website's algorithms come first, in its order; any the app doesn't support are shown but can't be selected. Below them are the app's other algorithms, which the website didn't list, so you can test one it accepts without advertising it. |
 | Set UV flag | Passkey-creation screen | Overrides the app setting for that one passkey. |
 | Set UV flag | Sign-in passkey list | Overrides the app setting for that one sign-in. |
 
