@@ -62,6 +62,8 @@ BUNDLE_ID_PREFIX = com.yourname.passkeytest
 | Extension bundle ID | `com.yourname.passkeytest.provider` |
 | App Group | `group.com.yourname.passkeytest` |
 
+These are the Release IDs, used when you archive (TestFlight, App Store). **Debug builds**, which is what ⌘R runs, add `.dev` to each one (`com.yourname.passkeytest.dev`, `group.com.yourname.passkeytest.dev`, and so on) and are named **Passkey Test Dev**. They're a separate app with their own passkeys, so a build from Xcode and the TestFlight build can be installed together, on a Mac or an iPhone, and each appears as its own passkey provider. Automatic signing registers the `.dev` IDs the first time you build.
+
 > Don't change the team in Xcode's **Signing & Capabilities** tab. Xcode would write your team ID into the project file, which is committed. Set it only in `Config/Local.xcconfig`.
 
 ### 3. Open the project
@@ -91,10 +93,10 @@ On the device, open **Settings › General › AutoFill & Passwords** and switch
 The same app and extension run on macOS 14+ through **Mac Catalyst**. Every algorithm works there, including the OpenSSL ones. The setup is the same as above, with one Xcode difference:
 
 1. In Xcode's toolbar, select the **PasskeyTestApp** scheme and **My Mac (Mac Catalyst)** as the destination, then press **⌘R**. Xcode registers your Mac as a development device the first time.
-2. Turn on the provider in **System Settings › General › AutoFill & Passwords** (macOS 15+), or **System Settings › Passwords › Password Options** (macOS 14). Switch on **Passkey Test**.
+2. Turn on the provider in **System Settings › General › AutoFill & Passwords** (macOS 15+), or **System Settings › Passwords › Password Options** (macOS 14). Switch on **Passkey Test Dev** for the build from Xcode, or **Passkey Test** for the TestFlight build. Both can be on at once.
 3. Create a passkey on a website in **Safari** and choose **Passkey Test**. Other browsers' support for third-party passkey providers on macOS varies.
 
-Both targets share the passkeys and master keys through the *Keychain Sharing* group `<BUNDLE_ID_PREFIX>.shared`, set in the entitlements files. All provisioning profiles allow it, so it needs no setup. The Mac build uses the same group, so synced passkeys move between iOS and macOS.
+Both targets share the passkeys and master keys through the *Keychain Sharing* group `<bundle ID>.shared`, set in the entitlements files. All provisioning profiles allow it, so it needs no setup. The Mac build uses the same group, so synced passkeys move between iOS and macOS.
 
 ### Syncing
 

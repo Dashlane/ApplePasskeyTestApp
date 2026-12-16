@@ -6,11 +6,25 @@
 // Your Apple Developer team ID (Xcode › Settings › Accounts, or developer.apple.com › Membership).
 DEVELOPMENT_TEAM =
 
-// Bundle ID of the app. The extension is $(BUNDLE_ID_PREFIX).provider.
+// Bundle ID of the Release app (TestFlight, App Store). Set yours in Local.xcconfig.
 BUNDLE_ID_PREFIX = com.example.passkeytest
 
+// Debug builds (running from Xcode) are a separate app: "<prefix>.dev", named "Passkey Test Dev", with their own
+// App Group, keychain group and passkeys. So a local build and the TestFlight build can be installed side by side,
+// on a Mac or an iPhone, without replacing each other or the system launching the wrong extension.
+BUNDLE_ID_SUFFIX =
+BUNDLE_ID_SUFFIX[config=Debug] = .dev
+APP_DISPLAY_NAME = Passkey Test
+APP_DISPLAY_NAME[config=Debug] = Passkey Test Dev
+// Orange icon with a "DEV" badge (rendered by scripts/make_icon.py with DEV=1).
+APP_ICON_NAME = AppIcon
+APP_ICON_NAME[config=Debug] = AppIcon-Dev
+
+// Bundle ID of the app actually built. The extension is $(APP_BUNDLE_ID).provider.
+APP_BUNDLE_ID = $(BUNDLE_ID_PREFIX)$(BUNDLE_ID_SUFFIX)
+
 // App Group shared by the app and the extension (passkeys, settings and logs live there).
-APP_GROUP = group.$(BUNDLE_ID_PREFIX)
+APP_GROUP = group.$(APP_BUNDLE_ID)
 
 // Mac Catalyst: the same app and extension run on macOS 14+ (from the iOS 17 deployment target).
 SUPPORTS_MACCATALYST = YES
