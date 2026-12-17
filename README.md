@@ -211,6 +211,7 @@ PasskeyProvider/   The credential provider extension: passkey creation and sign-
 Shared/            Code used by both: algorithms, CBOR/COSE, crypto, WebAuthn data, storage, settings, logging
 docs/              testflight-qr.png (QR code for the TestFlight link)
 ci_scripts/        Xcode Cloud: ci_post_clone.sh creates Config/Local.xcconfig from the workflow's team and bundle ID
+                   ci_post_xcodebuild.sh writes each TestFlight build's What to Test notes and tags it testflight/<build>
 ```
 
 ---
