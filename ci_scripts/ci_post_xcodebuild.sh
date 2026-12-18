@@ -102,18 +102,28 @@ if [ -z "${GITHUB_TOKEN:-}" ] || [ -z "$BUILD" ]; then
     exit 0
 fi
 TAG="${TAG_PREFIX}${BUILD}"
-# github.com/<owner>/<repo> from the origin URL, whether it's HTTPS (possibly with credentials) or SSH.
-SLUG="$(git remote get-url origin 2>/dev/null \
-    | sed -E 's#^(https://([^@/]*@)?github\.com/|git@github\.com:)##; s#\.git$##')"
+# <owner>/<repo> from the origin URL, whatever its form: Xcode Cloud's is http://github.com/<owner>/<repo>.git,
+# and it can also be https:// (possibly with credentials) or git@github.com:<owner>/<repo>.git.
+ORIGIN="$(git config --get remote.origin.url 2>/dev/null)"   # as configured, before any URL rewriting
+SLUG="$(printf '%s\n' "$ORIGIN" | sed -E 's#^.*github\.com[:/]##; s#/+$##; s#\.git$##')"
 case "$SLUG" in
+    */*/*|*:*|*@*) SLUG="" ;;   # still has a host, scheme or credentials in it: not a plain <owner>/<repo>
     */*) ;;
-    *) echo "Not tagging: can't tell the GitHub repository from the origin URL."; exit 0 ;;
+    *) SLUG="" ;;
 esac
-if git ls-remote --exit-code --tags "https://x-access-token:${GITHUB_TOKEN}@github.com/${SLUG}.git" "refs/tags/$TAG" >/dev/null 2>&1; then
-    echo "Tag $TAG already exists."
-elif git push --quiet "https://x-access-token:${GITHUB_TOKEN}@github.com/${SLUG}.git" "HEAD:refs/tags/$TAG" >/dev/null 2>&1; then
-    echo "Tagged $(git rev-parse --short HEAD) as $TAG."
+if [ -z "$SLUG" ]; then
+    echo "Not tagging: can't tell the GitHub repository from the origin URL ($ORIGIN)."
+    exit 0
+fi
+PUSH_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${SLUG}.git"
+# Show git's own error if something fails, with the token hidden.
+redact() { sed "s#${GITHUB_TOKEN}#***#g"; }
+if git ls-remote --exit-code --tags "$PUSH_URL" "refs/tags/$TAG" >/dev/null 2>&1; then
+    echo "Tag $TAG already exists in $SLUG."
+elif output="$(git push --quiet "$PUSH_URL" "HEAD:refs/tags/$TAG" 2>&1)"; then
+    echo "Tagged $(git rev-parse --short HEAD) as $TAG in $SLUG."
 else
-    echo "Couldn't push tag $TAG. Check that GITHUB_TOKEN can write to $SLUG."
+    echo "Couldn't push tag $TAG to $SLUG. Check that GITHUB_TOKEN can write to it. Git said:"
+    printf '%s\n' "$output" | redact
 fi
 exit 0
